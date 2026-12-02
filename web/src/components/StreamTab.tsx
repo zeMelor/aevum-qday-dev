@@ -3,6 +3,7 @@ import type { Address } from 'viem';
 import { PAYSTREAM_ADDRESS, shortAddr } from '../lib/aevum';
 import { IconPlus, IconReceipt, IconRotate } from './Icons';
 import { VestingChart } from './Charts';
+import { AddressChip, avatarToneClass, StatusPill } from './UiPrimitives';
 import type { PayeeEntry, ReceiptData, StreamItem } from '../types';
 
 interface BatchRow {
@@ -579,7 +580,11 @@ export function StreamTab({
                     >
                       <td className="whitespace-nowrap px-6 py-3.5">
                         <div className="flex items-center gap-3">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-soft font-mono text-[11px] font-medium text-ink">
+                          <span
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-medium ${avatarToneClass(
+                              st.payeeHandle
+                            )}`}
+                          >
                             {initials(st.payeeHandle)}
                           </span>
                           <div>
@@ -589,35 +594,24 @@ export function StreamTab({
                                 #{st.id}
                               </span>
                             </div>
-                            <div className="font-mono text-[11px] text-muted">
-                              {shortAddr(st.payee)}
+                            <div onClick={(e) => e.stopPropagation()}>
+                              <AddressChip address={st.payee} className="!text-[11px]" />
                             </div>
                           </div>
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
-                        <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              st.cancelled
-                                ? 'bg-[#B4B7C5]'
-                                : payeeRevoked
-                                  ? 'bg-danger'
-                                  : walletOutOfSync || !stats.pastCliff
-                                    ? 'bg-warn'
-                                    : 'bg-ok'
-                            }`}
-                          />
-                          {st.cancelled
-                            ? 'Settled'
-                            : payeeRevoked
-                              ? 'Frozen'
-                              : walletOutOfSync
-                                ? 'Rotated'
-                                : !stats.pastCliff
-                                  ? 'Cliff'
-                                  : 'Streaming'}
-                        </span>
+                        {st.cancelled ? (
+                          <StatusPill label="Settled" tone="neutral" dot={false} />
+                        ) : payeeRevoked ? (
+                          <StatusPill label="Frozen" tone="danger" />
+                        ) : walletOutOfSync ? (
+                          <StatusPill label="Rotated" tone="warn" />
+                        ) : !stats.pastCliff ? (
+                          <StatusPill label="Cliff" tone="warn" />
+                        ) : (
+                          <StatusPill label="Streaming" tone="ok" />
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono tabular-nums text-ink">
                         {st.totalAmount.toFixed(2)} tUSD8

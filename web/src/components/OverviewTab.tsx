@@ -8,6 +8,7 @@ import {
 } from '../lib/aevum';
 import { IconDownload, IconExternal, IconPlus, IconReceipt, IconRotate } from './Icons';
 import { TreasuryChart } from './Charts';
+import { AddressChip, avatarToneClass, milestonePill, StatusPill } from './UiPrimitives';
 import type {
   AgreementItem,
   AuditLogEntry,
@@ -93,6 +94,20 @@ export function OverviewTab({
     );
     const [cWhole, cFrac] = (pendingEscrow + totalStreaming).toFixed(2).split('.');
     const nowSec = Math.floor(Date.now() / 1000);
+    const totalClaimableNow = myStreams.reduce((sum, st) => {
+      if (st.cancelled) return sum;
+      const dur = Math.max(1, st.endTime - st.startTime);
+      const elapsed = Math.max(0, Math.min(dur, nowSec - st.startTime));
+      return sum + Math.max(0, (st.totalAmount * elapsed) / dur - st.claimedAmount);
+    }, 0);
+    const activeStreamTotal = myStreams.reduce(
+      (sum, st) => sum + (st.cancelled ? 0 : st.totalAmount),
+      0
+    );
+    const unlockedRatioPct =
+      activeStreamTotal > 0
+        ? Math.min(100, ((totalClaimableNow + myStreams.reduce((s, x) => s + x.claimedAmount, 0)) / activeStreamTotal) * 100)
+        : 0;
 
     return (
       <div className="space-y-6">
@@ -123,18 +138,38 @@ export function OverviewTab({
 
         {/* 2-Column Contractor Balance + CoP Identity */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <section className="m-card p-6 lg:col-span-7">
-            <span className="text-[13px] font-medium text-secondary">Incoming balance</span>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <div className="text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink tabular-nums">
-                {cWhole}
-                <span className="align-top text-[18px] font-medium text-secondary">.{cFrac}</span>
+          <section className="m-card flex flex-col justify-between p-6 lg:col-span-7">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] font-medium text-secondary">Incoming balance</span>
+                <StatusPill label="Live on QDay" tone="ok" />
               </div>
-              <span className="font-mono text-[13px] text-muted">tUSD8</span>
+              <div className="mt-2.5 flex items-baseline gap-1.5">
+                <div className="text-[36px] font-semibold leading-none tracking-[-0.03em] text-ink tabular-nums">
+                  {cWhole}
+                  <span className="align-top text-[18px] font-medium text-secondary">.{cFrac}</span>
+                </div>
+                <span className="font-mono text-[13px] text-muted">tUSD8</span>
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 text-[12px]">
+                <span className="font-mono text-ok">+{totalStreaming.toFixed(2)} streaming</span>
+                <span className="font-mono text-muted">{pendingEscrow.toFixed(2)} in milestones</span>
+              </div>
             </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 text-[12px]">
-              <span className="font-mono text-ok">+{totalStreaming.toFixed(2)} streaming</span>
-              <span className="font-mono text-muted">{pendingEscrow.toFixed(2)} in milestones</span>
+
+            <div className="mt-5 border-t border-[#F1F2F6] pt-3.5">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="text-muted">Claimable now (0 gas)</span>
+                <span className="font-mono font-medium text-ok tabular-nums">
+                  {totalClaimableNow.toFixed(6)} tUSD8
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-soft">
+                <div
+                  className="h-full rounded-full bg-accent transition-all"
+                  style={{ width: `${Math.max(activeStreamTotal > 0 ? 3 : 0, unlockedRatioPct)}%` }}
+                />
+              </div>
             </div>
           </section>
 
@@ -142,28 +177,40 @@ export function OverviewTab({
             <div>
               <div className="flex items-center justify-between">
                 <span className="text-[13px] font-medium text-secondary">CoP identity</span>
-                <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      activeProfile?.active ? 'bg-ok' : 'bg-danger'
-                    }`}
-                  />
-                  {activeProfile?.active ? 'Verified' : 'Revoked'}
-                </span>
+                <StatusPill
+                  label={activeProfile?.active ? 'Verified' : 'Revoked'}
+                  tone={activeProfile?.active ? 'ok' : 'danger'}
+                />
               </div>
-              <div className="mt-3 text-[15px] font-semibold text-ink">{myHandle}</div>
-              <div className="mt-0.5 font-mono text-[12px] text-muted">
-                {activeProfile ? shortAddr(activeProfile.wallet) : 'Unregistered'}
+              <div className="mt-3 flex items-center gap-2.5">
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-medium ${avatarToneClass(
+                    myHandle
+                  )}`}
+                >
+                  {initialsFromHandle(myHandle)}
+                </span>
+                <div>
+                  <div className="text-[15px] font-semibold text-ink">{myHandle}</div>
+                  {activeProfile ? (
+                    <AddressChip address={activeProfile.wallet} />
+                  ) : (
+                    <div className="font-mono text-[12px] text-muted">Unregistered</div>
+                  )}
+                </div>
               </div>
             </div>
-            <div className="mt-4 flex items-center gap-2 border-t border-[#F1F2F6] pt-3.5">
+            <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#F1F2F6] pt-3.5">
+              <span className="text-[12px] text-muted">
+                {activeProfile?.role ?? 'Verified contractor'}
+              </span>
               <button
                 type="button"
                 onClick={() => onNavigate('cop')}
                 className="m-btn-secondary !h-8 !text-[12px]"
               >
                 <IconRotate className="h-3.5 w-3.5" />
-                Rotate / Manage CoP
+                Rotate / Manage
               </button>
             </div>
           </section>
@@ -242,8 +289,8 @@ export function OverviewTab({
                             </div>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-[12px] text-secondary">
-                          {ms.status}
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          {milestonePill(ms.status)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono tabular-nums text-ink">
                           {ms.amount.toFixed(2)} tUSD8
@@ -325,7 +372,7 @@ export function OverviewTab({
                       {st.totalAmount.toFixed(2)} tUSD8 total · {st.claimedAmount.toFixed(4)} claimed
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
                     <span className="font-mono text-[13px] font-medium text-ok tabular-nums">
                       {claimable.toFixed(6)} tUSD8
                     </span>
@@ -339,6 +386,26 @@ export function OverviewTab({
                         Withdraw
                       </button>
                     )}
+                    <button
+                      type="button"
+                      title="Settlement receipt"
+                      onClick={() =>
+                        onOpenReceipt({
+                          id: `RCPT-STR-${st.id}`,
+                          kind: 'Payroll Stream',
+                          payeeHandle: st.payeeHandle,
+                          payeeWallet: st.payee,
+                          legalEntityHash: activeProfile?.legalHash,
+                          amount: `${st.totalAmount.toFixed(2)} tUSD8`,
+                          status: st.cancelled ? 'Settled' : 'Streaming Live',
+                          timestamp: new Date(st.startTime * 1000).toISOString(),
+                          contractAddress: PAYSTREAM_ADDRESS,
+                        })
+                      }
+                      className="m-btn-secondary !h-7 !w-7 !p-0"
+                    >
+                      <IconReceipt className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               );
@@ -393,9 +460,7 @@ export function OverviewTab({
           <div>
             <div className="flex items-center justify-between">
               <span className="text-[13px] font-medium text-secondary">AevumPay balance</span>
-              <span className="rounded bg-soft px-2 py-0.5 font-mono text-[11px] text-muted">
-                14d
-              </span>
+              <span className="font-mono text-[11px] text-muted">14d forecast</span>
             </div>
 
             {loading ? (
@@ -406,7 +471,7 @@ export function OverviewTab({
             ) : (
               <>
                 <div className="mt-2 flex items-baseline gap-1.5">
-                  <div className="font-sans text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink tabular-nums">
+                  <div className="font-sans text-[36px] font-semibold leading-none tracking-[-0.03em] text-ink tabular-nums">
                     {wholePart}
                     <span className="align-top text-[18px] font-medium text-secondary">
                       .{fracPart}
@@ -417,7 +482,7 @@ export function OverviewTab({
 
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
                   <span className="font-mono text-ok">+{lockedStreams.toFixed(2)} streaming</span>
-                  <span className="font-mono text-muted">{lockedEscrow.toFixed(2)} in escrow</span>
+                  <span className="font-mono text-accent">{lockedEscrow.toFixed(2)} in escrow</span>
                   {threatsBlocked > 0 && (
                     <span className="font-mono text-danger">{threatsBlocked} blocked</span>
                   )}
@@ -428,7 +493,7 @@ export function OverviewTab({
 
           <div className="mt-5">
             {loading ? (
-              <div className="skeleton-bar h-[196px] w-full" />
+              <div className="skeleton-bar h-[220px] w-full" />
             ) : (
               <TreasuryChart
                 totalTvl={totalTvl}
@@ -587,7 +652,11 @@ export function OverviewTab({
                   >
                     <td className="whitespace-nowrap px-6 py-3.5">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-soft font-mono text-[11px] font-medium text-ink">
+                        <span
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-medium ${avatarToneClass(
+                            ag.payeeHandle
+                          )}`}
+                        >
                           {initialsFromHandle(ag.payeeHandle)}
                         </span>
                         <div>
@@ -605,18 +674,13 @@ export function OverviewTab({
                       Cap {ag.agentPerTxCap.toFixed(2)}/tx · {ag.milestones.length} milestones
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5">
-                      <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            ag.cancelled
-                              ? 'bg-[#B4B7C5]'
-                              : ag.agentRevoked
-                                ? 'bg-danger'
-                                : 'bg-ok'
-                          }`}
-                        />
-                        {ag.cancelled ? 'Cancelled' : ag.agentRevoked ? 'Revoked' : 'Active'}
-                      </span>
+                      {ag.cancelled ? (
+                        <StatusPill label="Cancelled" tone="neutral" dot={false} />
+                      ) : ag.agentRevoked ? (
+                        <StatusPill label="Revoked" tone="danger" />
+                      ) : (
+                        <StatusPill label="Active" tone="ok" />
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-6 py-3.5 text-right font-mono tabular-nums">
                       <span className={ag.cancelled ? 'text-muted line-through' : 'font-medium text-ink'}>
@@ -634,7 +698,11 @@ export function OverviewTab({
                   >
                     <td className="whitespace-nowrap px-6 py-3.5">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-soft font-mono text-[11px] font-medium text-ink">
+                        <span
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-medium ${avatarToneClass(
+                            st.payeeHandle
+                          )}`}
+                        >
                           {initialsFromHandle(st.payeeHandle)}
                         </span>
                         <div>
@@ -654,14 +722,11 @@ export function OverviewTab({
                         : `${st.endTime - st.startTime}s linear`}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5">
-                      <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            st.cancelled ? 'bg-[#B4B7C5]' : 'bg-ok'
-                          }`}
-                        />
-                        {st.cancelled ? 'Settled' : 'Streaming'}
-                      </span>
+                      {st.cancelled ? (
+                        <StatusPill label="Settled" tone="neutral" dot={false} />
+                      ) : (
+                        <StatusPill label="Streaming" tone="ok" />
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-6 py-3.5 text-right font-mono tabular-nums">
                       <span className={st.cancelled ? 'text-muted' : 'font-medium text-ok'}>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { Address } from 'viem';
-import { addrLink, PAYSTREAM_ADDRESS, shortAddr } from '../lib/aevum';
+import { PAYSTREAM_ADDRESS, shortAddr } from '../lib/aevum';
 import { IconExternal, IconPlus, IconReceipt, IconRotate, IconSlash } from './Icons';
+import { AddressChip, avatarToneClass, milestonePill, StatusPill } from './UiPrimitives';
 import type { AgreementItem, PayeeEntry, ReceiptData } from '../types';
 
 function initials(handle: string): string {
@@ -322,7 +323,11 @@ export function EscrowTab({
             <article key={ag.id} className="m-card overflow-hidden">
               <div className="flex flex-wrap items-start justify-between gap-4 px-6 py-5">
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-soft font-mono text-[11px] font-medium text-ink">
+                  <span
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-medium ${avatarToneClass(
+                      ag.payeeHandle
+                    )}`}
+                  >
                     {initials(ag.payeeHandle)}
                   </span>
                   <div>
@@ -331,28 +336,17 @@ export function EscrowTab({
                         {ag.payeeHandle}
                       </h2>
                       <span className="text-[12px] text-muted">Escrow #{ag.id}</span>
-                      <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            ag.cancelled
-                              ? 'bg-[#B4B7C5]'
-                              : payeeRevoked || ag.agentRevoked
-                                ? 'bg-danger'
-                                : walletOutOfSync
-                                  ? 'bg-warn'
-                                  : 'bg-ok'
-                          }`}
-                        />
-                        {ag.cancelled
-                          ? 'Cancelled'
-                          : payeeRevoked
-                            ? 'Payee revoked'
-                            : walletOutOfSync
-                              ? 'Wallet rotated'
-                              : ag.agentRevoked
-                                ? 'Agent revoked'
-                                : 'Active'}
-                      </span>
+                      {ag.cancelled ? (
+                        <StatusPill label="Cancelled" tone="neutral" dot={false} />
+                      ) : payeeRevoked ? (
+                        <StatusPill label="Payee revoked" tone="danger" />
+                      ) : walletOutOfSync ? (
+                        <StatusPill label="Wallet rotated" tone="warn" />
+                      ) : ag.agentRevoked ? (
+                        <StatusPill label="Agent revoked" tone="danger" />
+                      ) : (
+                        <StatusPill label="Active" tone="ok" />
+                      )}
                     </div>
 
                     <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-[12px]">
@@ -368,17 +362,9 @@ export function EscrowTab({
                           {ag.totalReleased.toFixed(2)} tUSD8
                         </span>
                       </div>
-                      <div className="flex items-baseline gap-1.5">
+                      <div className="flex items-center gap-1.5">
                         <span className="text-muted">Payee</span>
-                        <a
-                          href={addrLink(ag.payee)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-mono text-secondary hover:text-ink"
-                        >
-                          {shortAddr(ag.payee)}
-                          <IconExternal className="h-3 w-3" />
-                        </a>
+                        <AddressChip address={ag.payee} />
                       </div>
                     </div>
                   </div>
@@ -533,23 +519,19 @@ export function EscrowTab({
                               </div>
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 text-[12px] text-secondary">
-                            <span>
-                              {ms.status === 'RELEASED'
-                                ? 'Released'
-                                : ms.status === 'CANCELLED'
-                                  ? 'Cancelled'
-                                  : ms.status === 'SUBMITTED'
-                                    ? 'Submitted'
-                                    : 'Pending'}
-                            </span>
-                            {ms.status !== 'RELEASED' &&
-                              ms.status !== 'CANCELLED' &&
-                              (overPerTx || overTotal) && (
-                                <span className="ml-2 text-warn">
-                                  · {overPerTx ? 'Over cap' : 'Over budget'}
-                                </span>
-                              )}
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <div className="inline-flex items-center gap-1.5">
+                              {milestonePill(ms.status)}
+                              {ms.status !== 'RELEASED' &&
+                                ms.status !== 'CANCELLED' &&
+                                (overPerTx || overTotal) && (
+                                  <StatusPill
+                                    label={overPerTx ? 'Over cap' : 'Over budget'}
+                                    tone="warn"
+                                    dot={false}
+                                  />
+                                )}
+                            </div>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono tabular-nums text-ink">
                             <span

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { keccak256, stringToBytes, type Address } from 'viem';
 import { normalizeHandleClient, shortAddr } from '../lib/aevum';
 import { IconAlert, IconClose, IconPlus, IconRotate, IconShield } from './Icons';
+import { AddressChip, avatarToneClass, StatusPill } from './UiPrimitives';
 import type { CopStatus, PayeeEntry } from '../types';
 
 interface CopTabProps {
@@ -384,27 +385,25 @@ export function CopTab({
                   <tr key={p.handle} className="hover:bg-[#FAFBFD]">
                     <td className="whitespace-nowrap px-6 py-3.5">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-soft font-mono text-[11px] font-medium text-ink">
+                        <span
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-medium ${avatarToneClass(
+                            p.handle
+                          )}`}
+                        >
                           {initials(p.handle)}
                         </span>
                         <div>
                           <div className="font-medium text-ink">{p.handle}</div>
-                          <div className="font-mono text-[11px] text-muted">
-                            {shortAddr(p.wallet)}
-                          </div>
+                          <AddressChip address={p.wallet} className="!text-[11px]" />
                         </div>
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-secondary">{p.role}</td>
                     <td className="whitespace-nowrap px-4 py-3.5">
-                      <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            p.active ? 'bg-ok' : 'bg-danger'
-                          }`}
-                        />
-                        {p.active ? 'Verified' : 'Revoked'}
-                      </span>
+                      <StatusPill
+                        label={p.active ? 'Verified' : 'Revoked'}
+                        tone={p.active ? 'ok' : 'danger'}
+                      />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 font-mono text-[12px] text-secondary">
                       {p.attestationCount}

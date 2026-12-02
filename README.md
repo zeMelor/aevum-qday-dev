@@ -60,7 +60,14 @@ flowchart LR
 - **L1 · Stealth Prompt-Injection Firewall:** Strips zero-width / bidirectional Unicode characters, extracts hidden HTML/Markdown comments (`<!-- ... -->`), decodes obfuscated Base64 payloads, and blocks instruction overrides, payee spoofing, and drain attempts (+ optional `Gemini 2.0 Flash` semantic verification).
 - **L2 · Live Off-Chain Artifact Verifier:** Calls the GitHub REST API in real time to verify referenced PRs, commits, and repositories, plus QDay Explorer / IPFS references.
 - **L3 · On-Chain Guardrail Simulation:** Runs `publicClient.simulateContract` against `AevumPayStream.releaseMilestone` on QDay Aevum RPC before broadcasting.
-- **L4 · Autonomous Scoped Settlement:** Stores deterministic `keccak256(auditReport)` on-chain via `auditReportHash` when settling within caps.
+- **L4 · Autonomous Scoped Settlement:** Server AI agent wallet signs and executes `releaseMilestone` on QDay Aevum without MetaMask when within per-tx and cumulative caps, storing deterministic `keccak256(auditReport)` on-chain via `auditReportHash`.
+
+### 4. End-to-End Employer & Contractor Workspace (`web/src/`)
+- **Dual-Mode Workspace (`Employer | Contractor`):** Employers manage locked treasury, CoP registry, AI escrow guardrails, and continuous payroll streams; contractors switch into **Contractor Desk** to view incoming balance, copy/verify CoP identity, submit PR deliverable URIs on-chain (`submitDeliverable`), and withdraw vested `tUSD8` gaslessly.
+- **Compromised Wallet Recovery (`Revoke -> Rotate -> Sync`):** Emergency `revokePayee` freezes payouts immediately; `rotateWallet` rebinds the handle to a fresh wallet, and active escrows/streams surface a 1-click `Sync wallet` action (`syncAgreementPayeeWallet` / `syncStreamPayeeWallet`).
+- **Dynamic Atomic Batch Payroll + CSV Paste:** Editable batch payroll table with `Paste CSV` (`handle, amount` or `handle, wallet, amount`), live per-row CoP status indicators, and a 1-click spoof-revert test.
+- **Institutional Accounting (`Export CSV` & Printable `Settlement Receipts`):** One-click RFC-4180 ledger export (`aevumpay-qday-ledger-YYYY-MM-DD.csv`) plus printable/copyable Settlement Receipt modals carrying `auditReportHash`, CoP legal entity hash, and QDay Explorer links.
+- **Interactive Responsive Analytics:** Pixel-exact `ResizeObserver` SVG Treasury (with `Total / Escrow / Streams` toggle + 14-day runoff forecast) and continuous Vesting schedule charts with live hover scrubbing.
 
 ---
 
@@ -158,8 +165,8 @@ aevum-qday-dev/
 │   ├── api/                           # Vercel Serverless API routes (health, audit, relay/*)
 │   ├── server/                        # Shared Relayer + 4-Layer AI Auditor engine (also mounted in Vite dev)
 │   └── src/
-│       ├── components/                # OverviewTab, CopTab, EscrowTab, AuditorTab, StreamTab
-│       └── lib/                       # Viem QDay client, chunked 900-block log scanner, AI audit client
+│       ├── components/                # OverviewTab, CopTab, EscrowTab, AuditorTab, StreamTab, Charts, ReceiptModal
+│       └── lib/                       # Viem QDay client, 900-block log scanner, AI audit client, CSV ledger export
 └── docs/
     ├── HACKATHON_BRIEF.md             # QDay Aevum technical intel & submission checklist
     └── DEMO_SCRIPT.md                 # 3-minute live Demo Day walkthrough & Judge Q&A guide

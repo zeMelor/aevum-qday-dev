@@ -1985,14 +1985,14 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => navigateTab(item.id)}
-                className={`flex h-8 w-full items-center justify-between rounded-[7px] px-2.5 text-left text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-ink ${
+                className={`flex h-8 w-full items-center justify-between rounded-[7px] px-2.5 text-left text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent/40 ${
                   active
-                    ? 'bg-[#EAECEF] text-ink'
-                    : 'text-secondary hover:bg-[#EFEFF4] hover:text-ink'
+                    ? 'bg-[#EAEDF5] text-ink'
+                    : 'text-secondary hover:bg-[#F0F1F6] hover:text-ink'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-ink' : 'text-muted'}`} />
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-accent' : 'text-muted'}`} />
                   <span>{item.label}</span>
                 </span>
                 {item.badge !== undefined && (
@@ -2006,17 +2006,23 @@ export default function App() {
         {/* Quiet Pinned Footer */}
         <div className="border-t border-hairline px-5 py-4 text-[11px] text-muted">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-secondary">
+            <span className="inline-flex items-center gap-1.5 font-medium text-secondary">
               <span className="h-1.5 w-1.5 rounded-full bg-ok" />
               QDay {chainId ?? 44005}
             </span>
-            <span className="font-mono text-[10px]">
+            <span className="rounded bg-soft px-1.5 py-0.5 font-mono text-[10px] text-secondary">
               {verifiedCount > 0 ? `${verifiedCount}/5` : liveContractsConfigured ? 'LIVE' : 'DEMO'}
             </span>
           </div>
-          <div className="mt-1 font-mono text-[10px]">
+          <div className="mt-1 font-mono text-[10.5px]">
             {health?.latestBlock ? `Block #${Number(health.latestBlock).toLocaleString('en-US')}` : 'Syncing RPC...'}
           </div>
+          {(health?.relayerConfigured || health?.aiAgentConfigured) && (
+            <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-ok">
+              <span className="h-1 w-1 rounded-full bg-ok" />
+              <span>Relayer & AI agent online</span>
+            </div>
+          )}
           <div className="mt-3 flex items-center gap-3 text-[11px]">
             <button
               type="button"
