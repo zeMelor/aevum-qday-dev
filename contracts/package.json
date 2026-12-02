@@ -1,12 +1,13 @@
 {
   "name": "aevum-pay-contracts",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
     "check:shanghai": "node scripts/check-shanghai.mjs",
-    "deploy:aevum": "hardhat run scripts/deploy.ts --network aevum"
+    "deploy:aevum": "hardhat run scripts/deploy.ts --network aevum",
+    "demo:e2e": "hardhat run scripts/demo-e2e.ts --network aevum"
   },
   "dependencies": {
     "@openzeppelin/contracts": "5.0.2"

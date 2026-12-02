@@ -28,7 +28,26 @@ const config: HardhatUserConfig = {
       accounts: PRIVATE_KEY ? [PRIVATE_KEY] : [],
       // Legacy type-0 gas pricing is safest on QDay Aevum testnet
       gasPrice: 1_500_000_000,
+      timeout: 120_000,
     },
+  },
+  etherscan: {
+    apiKey: {
+      aevum: process.env.BLOCKSCOUT_API_KEY || "empty",
+    },
+    customChains: [
+      {
+        network: "aevum",
+        chainId: 44005,
+        urls: {
+          apiURL: "https://explorer-test.qday.info/api",
+          browserURL: "https://explorer-test.qday.info",
+        },
+      },
+    ],
+  },
+  sourcify: {
+    enabled: false,
   },
 };
 

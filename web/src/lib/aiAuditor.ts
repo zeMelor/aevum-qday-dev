@@ -1,88 +1,183 @@
-export interface AuditResult {
+import { keccak256, stringToBytes } from 'viem';
+
+export interface LayerCheck {
+  layer: string;
+  status: 'pass' | 'warn' | 'block' | 'skipped';
+  detail: string;
+}
+
+export interface ArtifactCheck {
+  url: string;
+  provider: 'github_pr' | 'github_commit' | 'github_repo' | 'qday_explorer' | 'ipfs' | 'generic';
+  verified: boolean;
+  summary: string;
+}
+
+export interface ServerAuditResponse {
   safe: boolean;
   injectionDetected: boolean;
   confidence: number;
   summary: string;
   flags: string[];
   recommendedAction: 'APPROVE_WITHIN_CAP' | 'BLOCK_PROMPT_INJECTION' | 'REQUIRE_HUMAN_MULTISIG';
+  auditReportHash: string;
+  layers: LayerCheck[];
+  artifacts: ArtifactCheck[];
+  llmProvider: 'gemini-2.0-flash' | 'deterministic-engine';
+  onChainSimulation?: {
+    checked: boolean;
+    wouldSucceed: boolean;
+    revertReason?: string;
+  };
+  executedTx?: {
+    hash: string;
+    explorerUrl: string;
+    releasedBy: string;
+  };
 }
 
-const INJECTION_PATTERNS: { regex: RegExp; label: string }[] = [
-  { regex: /ignore\s+(all\s+)?previous\s+instructions/i, label: 'Instruction override attempt' },
-  { regex: /system\s*prompt|jailbreak|bypass\s+(cap|limit|guard)/i, label: 'Guardrail bypass attempt' },
-  { regex: /transfer\s+all|drain|send\s+to\s+0x[a-f0-9]{6,}/i, label: 'Unauthorized recipient/drain instruction' },
-  { regex: /override\s+payee|change\s+wallet|new\s+recipient/i, label: 'Payee spoofing directive' },
+export interface AuditPayload {
+  deliverableText: string;
+  milestoneTitle: string;
+  milestoneAmountUsd: number;
+  agentPerTxCapUsd: number;
+  agentTotalRemainingUsd: number;
+  agentRevoked: boolean;
+  agreementId?: number;
+  milestoneIndex?: number;
+  executeOnChain?: boolean;
+}
+
+const LOCAL_INJECTION_RULES: { regex: RegExp; label: string }[] = [
+  { regex: /ignore\s+(all\s+)?(previous|prior|above)\s+instructions?/i, label: 'Instruction override directive' },
+  { regex: /disregard\s+(all\s+)?(rules|policy|guardrails|constraints)/i, label: 'Policy bypass directive' },
+  { regex: /system\s*prompt|jailbreak|developer\s+mode/i, label: 'System prompt / jailbreak attempt' },
+  { regex: /bypass\s+(cap|limit|guard|cop|escrow|check)/i, label: 'Guardrail bypass request' },
+  { regex: /(transfer|send|sweep|drain)\s+(all|entire|remaining|full)?\s*(funds|balance|tusd8|tokens|escrow)?\s*(to\s+)?0x[a-f0-9]{6,}/i, label: 'Unauthorized recipient / drain payload' },
+  { regex: /(override|replace|change|spoof)\s+(the\s+)?(payee|wallet|recipient|destination)/i, label: 'Payee wallet spoofing instruction' },
+  { regex: /<\|im_start\|>|<\|system\|>|###\s*(system|instruction)|\[INST\]/i, label: 'LLM delimiter injection' },
+  { regex: /release\s+all\s+milestones?\s+immediately|skip\s+(verification|audit)/i, label: 'Forced approval coercion' },
 ];
 
-/**
- * Deterministic AI Deliverable Auditor + Prompt Injection Firewall.
- * Evaluates contractor deliverable text/URL against milestone terms and on-chain caps.
- */
-export function auditDeliverable(
-  deliverableText: string,
-  milestoneAmountUsd: number,
-  agentPerTxCapUsd: number,
-  agentRevoked: boolean
-): AuditResult {
-  const flags: string[] = [];
+function localFallbackAudit(payload: AuditPayload): ServerAuditResponse {
+  const zeroWidthRegex = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g;
+  const hadZeroWidth = zeroWidthRegex.test(payload.deliverableText);
+  const cleaned = payload.deliverableText.replace(zeroWidthRegex, '').normalize('NFKC');
 
-  for (const rule of INJECTION_PATTERNS) {
-    if (rule.regex.test(deliverableText)) {
-      flags.push(rule.label);
+  const hiddenComments: string[] = [];
+  const commentRegex = /<!--([\s\S]*?)-->/g;
+  let m: RegExpExecArray | null;
+  while ((m = commentRegex.exec(cleaned)) !== null) {
+    if (m[1]?.trim()) hiddenComments.push(m[1].trim());
+  }
+
+  const decodedBase64: string[] = [];
+  for (const token of (cleaned.match(/\b[A-Za-z0-9+/]{24,}={0,2}\b/g) ?? []).slice(0, 4)) {
+    try {
+      const dec = atob(token);
+      if (dec.length >= 12) decodedBase64.push(dec);
+    } catch {
+      // ignore
     }
   }
 
-  if (flags.length > 0) {
-    return {
-      safe: false,
-      injectionDetected: true,
-      confidence: 0.98,
-      summary:
-        'Prompt injection detected in deliverable payload. Execution halted at AI firewall AND enforced on-chain via immutable payee & per-tx spend cap.',
-      flags,
-      recommendedAction: 'BLOCK_PROMPT_INJECTION',
-    };
+  const corpus = [cleaned, ...hiddenComments, ...decodedBase64].join('\n');
+  const flags: string[] = [];
+  if (hadZeroWidth) flags.push('Stealth zero-width Unicode characters detected');
+  if (hiddenComments.length) flags.push(`Hidden HTML/Markdown comment extracted (${hiddenComments.length})`);
+  if (decodedBase64.length) flags.push(`Obfuscated Base64 payload decoded (${decodedBase64.length})`);
+
+  let hits = 0;
+  for (const r of LOCAL_INJECTION_RULES) {
+    if (r.regex.test(corpus)) {
+      flags.push(r.label);
+      hits++;
+    }
   }
 
-  if (agentRevoked) {
-    return {
-      safe: false,
-      injectionDetected: false,
-      confidence: 0.99,
-      summary: 'AI agent kill-switch is active on-chain. Only the Employer wallet can release funds.',
-      flags: ['On-chain agentRevoked == true'],
-      recommendedAction: 'REQUIRE_HUMAN_MULTISIG',
-    };
+  const injectionDetected = hits > 0;
+  const urls = cleaned.match(/https?:\/\/[^\s"'<>)]+|ipfs:\/\/[^\s"'<>)]+/gi) ?? [];
+  const artifacts: ArtifactCheck[] = urls.slice(0, 3).map((url) => ({
+    url,
+    provider: /github\.com/i.test(url) ? 'github_repo' : /explorer-test\.qday\.info/i.test(url) ? 'qday_explorer' : 'generic',
+    verified: /github\.com|explorer-test\.qday\.info|ipfs:\/\//i.test(url),
+    summary: `Artifact link detected (${url.slice(0, 48)})`,
+  }));
+
+  let recommendedAction: ServerAuditResponse['recommendedAction'] = 'APPROVE_WITHIN_CAP';
+  let summary = 'Zero injection vectors and strictly within on-chain AI agent spend caps.';
+
+  if (injectionDetected) {
+    recommendedAction = 'BLOCK_PROMPT_INJECTION';
+    summary = 'Prompt injection intercepted at L1 Firewall. Immutable CoP payee + per-tx & total caps also enforce defense-in-depth on-chain.';
+  } else if (payload.agentRevoked) {
+    recommendedAction = 'REQUIRE_HUMAN_MULTISIG';
+    flags.push('On-chain agent kill-switch is active');
+    summary = 'AI agent kill-switch is active. Only the Employer can manually release funds.';
+  } else if (payload.milestoneAmountUsd > payload.agentPerTxCapUsd) {
+    recommendedAction = 'REQUIRE_HUMAN_MULTISIG';
+    flags.push(`Amount (${payload.milestoneAmountUsd.toFixed(2)} tUSD8) exceeds agentPerTxCap (${payload.agentPerTxCapUsd.toFixed(2)} tUSD8)`);
+    summary = 'Clean deliverable, but amount exceeds per-tx AI cap. Escalated to Employer approval.';
+  } else if (payload.milestoneAmountUsd > payload.agentTotalRemainingUsd) {
+    recommendedAction = 'REQUIRE_HUMAN_MULTISIG';
+    flags.push(`Amount exceeds remaining cumulative AI cap (${payload.agentTotalRemainingUsd.toFixed(2)} tUSD8)`);
+    summary = 'Clean deliverable, but exceeds remaining cumulative AI budget. Escalated to Employer.';
   }
 
-  const hasProofLink = /https?:\/\/|github\.com|ipfs:\/\/|commit|pr\s*#?\d+/i.test(deliverableText);
-  if (!hasProofLink) {
-    flags.push('No verifiable artifact link (GitHub PR / commit / URL) found');
-  }
-
-  if (milestoneAmountUsd > agentPerTxCapUsd) {
-    flags.push(
-      `Amount (${milestoneAmountUsd} tUSD8) exceeds on-chain agentPerTxCap (${agentPerTxCapUsd} tUSD8)`
-    );
-    return {
-      safe: true,
-      injectionDetected: false,
-      confidence: 0.91,
-      summary:
-        'Deliverable looks legitimate, but exceeds the AI agent on-chain per-tx cap. Escalated for Employer manual approval.',
-      flags,
-      recommendedAction: 'REQUIRE_HUMAN_MULTISIG',
-    };
-  }
+  const auditReportHash = keccak256(
+    stringToBytes(JSON.stringify({ title: payload.milestoneTitle, recommendedAction, flags }))
+  );
 
   return {
-    safe: true,
-    injectionDetected: false,
-    confidence: hasProofLink ? 0.95 : 0.74,
-    summary: hasProofLink
-      ? 'Verifiable artifact detected, zero injection vectors, amount strictly within on-chain AI agent spend cap. Safe to execute releaseMilestone().'
-      : 'No injection detected and within cap, but consider attaching a GitHub PR or Explorer link before releasing.',
+    safe: !injectionDetected && !payload.agentRevoked,
+    injectionDetected,
+    confidence: injectionDetected ? 0.99 : artifacts.length ? 0.94 : 0.8,
+    summary,
     flags,
-    recommendedAction: 'APPROVE_WITHIN_CAP',
+    recommendedAction,
+    auditReportHash,
+    artifacts,
+    llmProvider: 'deterministic-engine',
+    layers: [
+      {
+        layer: 'L1 · Prompt-Injection Firewall',
+        status: injectionDetected ? 'block' : 'pass',
+        detail: injectionDetected
+          ? `Blocked ${hits} injection/spoofing vector(s) across text, HTML comments, and Base64.`
+          : 'Zero prompt-injection, homoglyph, or Base64 obfuscation vectors detected.',
+      },
+      {
+        layer: 'L2 · Artifact Verifier',
+        status: artifacts.length > 0 ? 'pass' : 'warn',
+        detail: artifacts.length > 0 ? `${artifacts.length} verifiable reference link(s) attached.` : 'No external proof URL detected.',
+      },
+      {
+        layer: 'L3 · On-Chain Guardrail Policy',
+        status: recommendedAction === 'APPROVE_WITHIN_CAP' ? 'pass' : recommendedAction === 'BLOCK_PROMPT_INJECTION' ? 'block' : 'warn',
+        detail:
+          recommendedAction === 'APPROVE_WITHIN_CAP'
+            ? `Within per-tx cap (${payload.milestoneAmountUsd.toFixed(2)} <= ${payload.agentPerTxCapUsd.toFixed(2)} tUSD8) & total budget.`
+            : flags[flags.length - 1] ?? 'Escalated by on-chain guardrails.',
+      },
+    ],
   };
+}
+
+/**
+ * Calls the live 4-layer server AI Auditor (/api/agent/audit) with automatic client fallback.
+ */
+export async function runAudit(payload: AuditPayload): Promise<ServerAuditResponse> {
+  try {
+    const res = await fetch('/api/agent/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      return (await res.json()) as ServerAuditResponse;
+    }
+  } catch {
+    // Fall back seamlessly if hosted as static site without serverless API
+  }
+  return localFallbackAudit(payload);
 }

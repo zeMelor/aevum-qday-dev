@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/lib/aevum.ts","./src/lib/aiauditor.ts"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/auditortab.tsx","./src/components/coptab.tsx","./src/components/escrowtab.tsx","./src/components/overviewtab.tsx","./src/components/streamtab.tsx","./src/lib/aevum.ts","./src/lib/aiauditor.ts"],"version":"5.9.3"}

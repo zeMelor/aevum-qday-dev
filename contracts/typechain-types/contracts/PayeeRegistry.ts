@@ -25,24 +25,30 @@ import type {
 
 export declare namespace PayeeRegistry {
   export type PayeeProfileStruct = {
+    handle: string;
     wallet: AddressLike;
     legalNameHash: BytesLike;
     role: string;
     registeredAt: BigNumberish;
+    attestationCount: BigNumberish;
     active: boolean;
   };
 
   export type PayeeProfileStructOutput = [
+    handle: string,
     wallet: string,
     legalNameHash: string,
     role: string,
     registeredAt: bigint,
+    attestationCount: bigint,
     active: boolean
   ] & {
+    handle: string;
     wallet: string;
     legalNameHash: string;
     role: string;
     registeredAt: bigint;
+    attestationCount: bigint;
     active: boolean;
   };
 }
@@ -50,25 +56,68 @@ export declare namespace PayeeRegistry {
 export interface PayeeRegistryInterface extends Interface {
   getFunction(
     nameOrSignature:
+      | "REGISTER_PAYEE_TYPEHASH"
+      | "attestPayee"
+      | "attestedBy"
       | "checkPayee"
+      | "checkPayeeFull"
+      | "eip712Domain"
+      | "getPayees"
       | "getProfile"
+      | "getProfileByHash"
       | "handleOfWallet"
       | "hashHandle"
       | "isVerifiedMatch"
+      | "nonces"
+      | "normalizeHandle"
+      | "reactivatePayee"
       | "registerPayee"
-      | "registerPayeeFor"
+      | "registerPayeeWithSig"
       | "revokePayee"
+      | "rotateWallet"
+      | "totalPayees"
   ): FunctionFragment;
 
   getEvent(
-    nameOrSignatureOrTopic: "PayeeRegistered" | "PayeeRevoked"
+    nameOrSignatureOrTopic:
+      | "EIP712DomainChanged"
+      | "PayeeAttested"
+      | "PayeeReactivated"
+      | "PayeeRegistered"
+      | "PayeeRevoked"
+      | "PayeeWalletRotated"
   ): EventFragment;
 
+  encodeFunctionData(
+    functionFragment: "REGISTER_PAYEE_TYPEHASH",
+    values?: undefined
+  ): string;
+  encodeFunctionData(functionFragment: "attestPayee", values: [string]): string;
+  encodeFunctionData(
+    functionFragment: "attestedBy",
+    values: [BytesLike, AddressLike]
+  ): string;
   encodeFunctionData(
     functionFragment: "checkPayee",
     values: [string, AddressLike]
   ): string;
+  encodeFunctionData(
+    functionFragment: "checkPayeeFull",
+    values: [string, AddressLike, BytesLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "eip712Domain",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getPayees",
+    values: [BigNumberish, BigNumberish]
+  ): string;
   encodeFunctionData(functionFragment: "getProfile", values: [string]): string;
+  encodeFunctionData(
+    functionFragment: "getProfileByHash",
+    values: [BytesLike]
+  ): string;
   encodeFunctionData(
     functionFragment: "handleOfWallet",
     values: [AddressLike]
@@ -78,18 +127,66 @@ export interface PayeeRegistryInterface extends Interface {
     functionFragment: "isVerifiedMatch",
     values: [BytesLike, AddressLike]
   ): string;
+  encodeFunctionData(functionFragment: "nonces", values: [AddressLike]): string;
+  encodeFunctionData(
+    functionFragment: "normalizeHandle",
+    values: [string]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "reactivatePayee",
+    values: [string]
+  ): string;
   encodeFunctionData(
     functionFragment: "registerPayee",
     values: [string, BytesLike, string]
   ): string;
   encodeFunctionData(
-    functionFragment: "registerPayeeFor",
-    values: [string, AddressLike, BytesLike, string]
+    functionFragment: "registerPayeeWithSig",
+    values: [
+      string,
+      AddressLike,
+      BytesLike,
+      string,
+      BigNumberish,
+      BigNumberish,
+      BytesLike,
+      BytesLike
+    ]
   ): string;
   encodeFunctionData(functionFragment: "revokePayee", values: [string]): string;
+  encodeFunctionData(
+    functionFragment: "rotateWallet",
+    values: [string, AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "totalPayees",
+    values?: undefined
+  ): string;
 
+  decodeFunctionResult(
+    functionFragment: "REGISTER_PAYEE_TYPEHASH",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "attestPayee",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(functionFragment: "attestedBy", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "checkPayee", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "checkPayeeFull",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "eip712Domain",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(functionFragment: "getPayees", data: BytesLike): Result;
   decodeFunctionResult(functionFragment: "getProfile", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "getProfileByHash",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "handleOfWallet",
     data: BytesLike
@@ -99,18 +196,80 @@ export interface PayeeRegistryInterface extends Interface {
     functionFragment: "isVerifiedMatch",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(functionFragment: "nonces", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "normalizeHandle",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "reactivatePayee",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "registerPayee",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
-    functionFragment: "registerPayeeFor",
+    functionFragment: "registerPayeeWithSig",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
     functionFragment: "revokePayee",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(
+    functionFragment: "rotateWallet",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "totalPayees",
+    data: BytesLike
+  ): Result;
+}
+
+export namespace EIP712DomainChangedEvent {
+  export type InputTuple = [];
+  export type OutputTuple = [];
+  export interface OutputObject {}
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace PayeeAttestedEvent {
+  export type InputTuple = [
+    handleHash: BytesLike,
+    attestor: AddressLike,
+    totalAttestations: BigNumberish
+  ];
+  export type OutputTuple = [
+    handleHash: string,
+    attestor: string,
+    totalAttestations: bigint
+  ];
+  export interface OutputObject {
+    handleHash: string;
+    attestor: string;
+    totalAttestations: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace PayeeReactivatedEvent {
+  export type InputTuple = [handleHash: BytesLike, wallet: AddressLike];
+  export type OutputTuple = [handleHash: string, wallet: string];
+  export interface OutputObject {
+    handleHash: string;
+    wallet: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
 }
 
 export namespace PayeeRegisteredEvent {
@@ -119,14 +278,16 @@ export namespace PayeeRegisteredEvent {
     handle: string,
     wallet: AddressLike,
     legalNameHash: BytesLike,
-    role: string
+    role: string,
+    gasless: boolean
   ];
   export type OutputTuple = [
     handleHash: string,
     handle: string,
     wallet: string,
     legalNameHash: string,
-    role: string
+    role: string,
+    gasless: boolean
   ];
   export interface OutputObject {
     handleHash: string;
@@ -134,6 +295,7 @@ export namespace PayeeRegisteredEvent {
     wallet: string;
     legalNameHash: string;
     role: string;
+    gasless: boolean;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -147,6 +309,28 @@ export namespace PayeeRevokedEvent {
   export interface OutputObject {
     handleHash: string;
     wallet: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace PayeeWalletRotatedEvent {
+  export type InputTuple = [
+    handleHash: BytesLike,
+    previousWallet: AddressLike,
+    newWallet: AddressLike
+  ];
+  export type OutputTuple = [
+    handleHash: string,
+    previousWallet: string,
+    newWallet: string
+  ];
+  export interface OutputObject {
+    handleHash: string;
+    previousWallet: string;
+    newWallet: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -197,14 +381,70 @@ export interface PayeeRegistry extends BaseContract {
     event?: TCEvent
   ): Promise<this>;
 
+  REGISTER_PAYEE_TYPEHASH: TypedContractMethod<[], [string], "view">;
+
+  attestPayee: TypedContractMethod<[handle: string], [void], "nonpayable">;
+
+  attestedBy: TypedContractMethod<
+    [arg0: BytesLike, arg1: AddressLike],
+    [boolean],
+    "view"
+  >;
+
   checkPayee: TypedContractMethod<
     [handle: string, expectedWallet: AddressLike],
     [[bigint, string] & { status: bigint; registeredWallet: string }],
     "view"
   >;
 
+  checkPayeeFull: TypedContractMethod<
+    [
+      handle: string,
+      expectedWallet: AddressLike,
+      expectedLegalNameHash: BytesLike
+    ],
+    [
+      [bigint, string, string, string, bigint] & {
+        status: bigint;
+        registeredWallet: string;
+        registeredLegalNameHash: string;
+        role: string;
+        attestationCount: bigint;
+      }
+    ],
+    "view"
+  >;
+
+  eip712Domain: TypedContractMethod<
+    [],
+    [
+      [string, string, string, bigint, string, string, bigint[]] & {
+        fields: string;
+        name: string;
+        version: string;
+        chainId: bigint;
+        verifyingContract: string;
+        salt: string;
+        extensions: bigint[];
+      }
+    ],
+    "view"
+  >;
+
+  getPayees: TypedContractMethod<
+    [offset: BigNumberish, limit: BigNumberish],
+    [PayeeRegistry.PayeeProfileStructOutput[]],
+    "view"
+  >;
+
   getProfile: TypedContractMethod<
     [handle: string],
+    [PayeeRegistry.PayeeProfileStructOutput],
+    "view"
+  >;
+
+  getProfileByHash: TypedContractMethod<
+    [handleHash: BytesLike],
     [PayeeRegistry.PayeeProfileStructOutput],
     "view"
   >;
@@ -219,18 +459,28 @@ export interface PayeeRegistry extends BaseContract {
     "view"
   >;
 
+  nonces: TypedContractMethod<[arg0: AddressLike], [bigint], "view">;
+
+  normalizeHandle: TypedContractMethod<[handle: string], [string], "view">;
+
+  reactivatePayee: TypedContractMethod<[handle: string], [void], "nonpayable">;
+
   registerPayee: TypedContractMethod<
     [handle: string, legalNameHash: BytesLike, role: string],
     [void],
     "nonpayable"
   >;
 
-  registerPayeeFor: TypedContractMethod<
+  registerPayeeWithSig: TypedContractMethod<
     [
       handle: string,
       wallet: AddressLike,
       legalNameHash: BytesLike,
-      role: string
+      role: string,
+      deadline: BigNumberish,
+      v: BigNumberish,
+      r: BytesLike,
+      s: BytesLike
     ],
     [void],
     "nonpayable"
@@ -238,10 +488,31 @@ export interface PayeeRegistry extends BaseContract {
 
   revokePayee: TypedContractMethod<[handle: string], [void], "nonpayable">;
 
+  rotateWallet: TypedContractMethod<
+    [handle: string, newWallet: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+
+  totalPayees: TypedContractMethod<[], [bigint], "view">;
+
   getFunction<T extends ContractMethod = ContractMethod>(
     key: string | FunctionFragment
   ): T;
 
+  getFunction(
+    nameOrSignature: "REGISTER_PAYEE_TYPEHASH"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
+    nameOrSignature: "attestPayee"
+  ): TypedContractMethod<[handle: string], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "attestedBy"
+  ): TypedContractMethod<
+    [arg0: BytesLike, arg1: AddressLike],
+    [boolean],
+    "view"
+  >;
   getFunction(
     nameOrSignature: "checkPayee"
   ): TypedContractMethod<
@@ -250,9 +521,59 @@ export interface PayeeRegistry extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "checkPayeeFull"
+  ): TypedContractMethod<
+    [
+      handle: string,
+      expectedWallet: AddressLike,
+      expectedLegalNameHash: BytesLike
+    ],
+    [
+      [bigint, string, string, string, bigint] & {
+        status: bigint;
+        registeredWallet: string;
+        registeredLegalNameHash: string;
+        role: string;
+        attestationCount: bigint;
+      }
+    ],
+    "view"
+  >;
+  getFunction(
+    nameOrSignature: "eip712Domain"
+  ): TypedContractMethod<
+    [],
+    [
+      [string, string, string, bigint, string, string, bigint[]] & {
+        fields: string;
+        name: string;
+        version: string;
+        chainId: bigint;
+        verifyingContract: string;
+        salt: string;
+        extensions: bigint[];
+      }
+    ],
+    "view"
+  >;
+  getFunction(
+    nameOrSignature: "getPayees"
+  ): TypedContractMethod<
+    [offset: BigNumberish, limit: BigNumberish],
+    [PayeeRegistry.PayeeProfileStructOutput[]],
+    "view"
+  >;
+  getFunction(
     nameOrSignature: "getProfile"
   ): TypedContractMethod<
     [handle: string],
+    [PayeeRegistry.PayeeProfileStructOutput],
+    "view"
+  >;
+  getFunction(
+    nameOrSignature: "getProfileByHash"
+  ): TypedContractMethod<
+    [handleHash: BytesLike],
     [PayeeRegistry.PayeeProfileStructOutput],
     "view"
   >;
@@ -270,6 +591,15 @@ export interface PayeeRegistry extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "nonces"
+  ): TypedContractMethod<[arg0: AddressLike], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "normalizeHandle"
+  ): TypedContractMethod<[handle: string], [string], "view">;
+  getFunction(
+    nameOrSignature: "reactivatePayee"
+  ): TypedContractMethod<[handle: string], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "registerPayee"
   ): TypedContractMethod<
     [handle: string, legalNameHash: BytesLike, role: string],
@@ -277,13 +607,17 @@ export interface PayeeRegistry extends BaseContract {
     "nonpayable"
   >;
   getFunction(
-    nameOrSignature: "registerPayeeFor"
+    nameOrSignature: "registerPayeeWithSig"
   ): TypedContractMethod<
     [
       handle: string,
       wallet: AddressLike,
       legalNameHash: BytesLike,
-      role: string
+      role: string,
+      deadline: BigNumberish,
+      v: BigNumberish,
+      r: BytesLike,
+      s: BytesLike
     ],
     [void],
     "nonpayable"
@@ -291,7 +625,38 @@ export interface PayeeRegistry extends BaseContract {
   getFunction(
     nameOrSignature: "revokePayee"
   ): TypedContractMethod<[handle: string], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "rotateWallet"
+  ): TypedContractMethod<
+    [handle: string, newWallet: AddressLike],
+    [void],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "totalPayees"
+  ): TypedContractMethod<[], [bigint], "view">;
 
+  getEvent(
+    key: "EIP712DomainChanged"
+  ): TypedContractEvent<
+    EIP712DomainChangedEvent.InputTuple,
+    EIP712DomainChangedEvent.OutputTuple,
+    EIP712DomainChangedEvent.OutputObject
+  >;
+  getEvent(
+    key: "PayeeAttested"
+  ): TypedContractEvent<
+    PayeeAttestedEvent.InputTuple,
+    PayeeAttestedEvent.OutputTuple,
+    PayeeAttestedEvent.OutputObject
+  >;
+  getEvent(
+    key: "PayeeReactivated"
+  ): TypedContractEvent<
+    PayeeReactivatedEvent.InputTuple,
+    PayeeReactivatedEvent.OutputTuple,
+    PayeeReactivatedEvent.OutputObject
+  >;
   getEvent(
     key: "PayeeRegistered"
   ): TypedContractEvent<
@@ -306,9 +671,49 @@ export interface PayeeRegistry extends BaseContract {
     PayeeRevokedEvent.OutputTuple,
     PayeeRevokedEvent.OutputObject
   >;
+  getEvent(
+    key: "PayeeWalletRotated"
+  ): TypedContractEvent<
+    PayeeWalletRotatedEvent.InputTuple,
+    PayeeWalletRotatedEvent.OutputTuple,
+    PayeeWalletRotatedEvent.OutputObject
+  >;
 
   filters: {
-    "PayeeRegistered(bytes32,string,address,bytes32,string)": TypedContractEvent<
+    "EIP712DomainChanged()": TypedContractEvent<
+      EIP712DomainChangedEvent.InputTuple,
+      EIP712DomainChangedEvent.OutputTuple,
+      EIP712DomainChangedEvent.OutputObject
+    >;
+    EIP712DomainChanged: TypedContractEvent<
+      EIP712DomainChangedEvent.InputTuple,
+      EIP712DomainChangedEvent.OutputTuple,
+      EIP712DomainChangedEvent.OutputObject
+    >;
+
+    "PayeeAttested(bytes32,address,uint32)": TypedContractEvent<
+      PayeeAttestedEvent.InputTuple,
+      PayeeAttestedEvent.OutputTuple,
+      PayeeAttestedEvent.OutputObject
+    >;
+    PayeeAttested: TypedContractEvent<
+      PayeeAttestedEvent.InputTuple,
+      PayeeAttestedEvent.OutputTuple,
+      PayeeAttestedEvent.OutputObject
+    >;
+
+    "PayeeReactivated(bytes32,address)": TypedContractEvent<
+      PayeeReactivatedEvent.InputTuple,
+      PayeeReactivatedEvent.OutputTuple,
+      PayeeReactivatedEvent.OutputObject
+    >;
+    PayeeReactivated: TypedContractEvent<
+      PayeeReactivatedEvent.InputTuple,
+      PayeeReactivatedEvent.OutputTuple,
+      PayeeReactivatedEvent.OutputObject
+    >;
+
+    "PayeeRegistered(bytes32,string,address,bytes32,string,bool)": TypedContractEvent<
       PayeeRegisteredEvent.InputTuple,
       PayeeRegisteredEvent.OutputTuple,
       PayeeRegisteredEvent.OutputObject
@@ -328,6 +733,17 @@ export interface PayeeRegistry extends BaseContract {
       PayeeRevokedEvent.InputTuple,
       PayeeRevokedEvent.OutputTuple,
       PayeeRevokedEvent.OutputObject
+    >;
+
+    "PayeeWalletRotated(bytes32,address,address)": TypedContractEvent<
+      PayeeWalletRotatedEvent.InputTuple,
+      PayeeWalletRotatedEvent.OutputTuple,
+      PayeeWalletRotatedEvent.OutputObject
+    >;
+    PayeeWalletRotated: TypedContractEvent<
+      PayeeWalletRotatedEvent.InputTuple,
+      PayeeWalletRotatedEvent.OutputTuple,
+      PayeeWalletRotatedEvent.OutputObject
     >;
   };
 }

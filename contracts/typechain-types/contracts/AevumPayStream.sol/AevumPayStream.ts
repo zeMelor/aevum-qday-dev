@@ -23,27 +23,188 @@ import type {
   TypedContractMethod,
 } from "../../common";
 
+export declare namespace AevumPayStream {
+  export type EIP3009AuthStruct = {
+    validAfter: BigNumberish;
+    validBefore: BigNumberish;
+    salt: BytesLike;
+    v: BigNumberish;
+    r: BytesLike;
+    s: BytesLike;
+  };
+
+  export type EIP3009AuthStructOutput = [
+    validAfter: bigint,
+    validBefore: bigint,
+    salt: string,
+    v: bigint,
+    r: string,
+    s: string
+  ] & {
+    validAfter: bigint;
+    validBefore: bigint;
+    salt: string;
+    v: bigint;
+    r: string;
+    s: string;
+  };
+
+  export type MilestoneStruct = {
+    title: string;
+    amount: BigNumberish;
+    deliverableUri: string;
+    auditReportHash: BytesLike;
+    status: BigNumberish;
+    releasedAt: BigNumberish;
+  };
+
+  export type MilestoneStructOutput = [
+    title: string,
+    amount: bigint,
+    deliverableUri: string,
+    auditReportHash: string,
+    status: bigint,
+    releasedAt: bigint
+  ] & {
+    title: string;
+    amount: bigint;
+    deliverableUri: string;
+    auditReportHash: string;
+    status: bigint;
+    releasedAt: bigint;
+  };
+
+  export type AgreementStruct = {
+    id: BigNumberish;
+    employer: AddressLike;
+    payee: AddressLike;
+    payeeHandleHash: BytesLike;
+    payeeHandle: string;
+    totalFunded: BigNumberish;
+    totalReleased: BigNumberish;
+    aiAgent: AddressLike;
+    agentPerTxCap: BigNumberish;
+    agentTotalCap: BigNumberish;
+    agentSpent: BigNumberish;
+    agentExpiresAt: BigNumberish;
+    employerGuardNonce: BigNumberish;
+    agentRevoked: boolean;
+    cancelled: boolean;
+    milestoneCount: BigNumberish;
+  };
+
+  export type AgreementStructOutput = [
+    id: bigint,
+    employer: string,
+    payee: string,
+    payeeHandleHash: string,
+    payeeHandle: string,
+    totalFunded: bigint,
+    totalReleased: bigint,
+    aiAgent: string,
+    agentPerTxCap: bigint,
+    agentTotalCap: bigint,
+    agentSpent: bigint,
+    agentExpiresAt: bigint,
+    employerGuardNonce: bigint,
+    agentRevoked: boolean,
+    cancelled: boolean,
+    milestoneCount: bigint
+  ] & {
+    id: bigint;
+    employer: string;
+    payee: string;
+    payeeHandleHash: string;
+    payeeHandle: string;
+    totalFunded: bigint;
+    totalReleased: bigint;
+    aiAgent: string;
+    agentPerTxCap: bigint;
+    agentTotalCap: bigint;
+    agentSpent: bigint;
+    agentExpiresAt: bigint;
+    employerGuardNonce: bigint;
+    agentRevoked: boolean;
+    cancelled: boolean;
+    milestoneCount: bigint;
+  };
+
+  export type SalaryStreamStruct = {
+    id: BigNumberish;
+    employer: AddressLike;
+    payee: AddressLike;
+    payeeHandleHash: BytesLike;
+    payeeHandle: string;
+    totalAmount: BigNumberish;
+    claimedAmount: BigNumberish;
+    startTime: BigNumberish;
+    cliffTime: BigNumberish;
+    endTime: BigNumberish;
+    cancelled: boolean;
+  };
+
+  export type SalaryStreamStructOutput = [
+    id: bigint,
+    employer: string,
+    payee: string,
+    payeeHandleHash: string,
+    payeeHandle: string,
+    totalAmount: bigint,
+    claimedAmount: bigint,
+    startTime: bigint,
+    cliffTime: bigint,
+    endTime: bigint,
+    cancelled: boolean
+  ] & {
+    id: bigint;
+    employer: string;
+    payee: string;
+    payeeHandleHash: string;
+    payeeHandle: string;
+    totalAmount: bigint;
+    claimedAmount: bigint;
+    startTime: bigint;
+    cliffTime: bigint;
+    endTime: bigint;
+    cancelled: boolean;
+  };
+}
+
 export interface AevumPayStreamInterface extends Interface {
   getFunction(
     nameOrSignature:
+      | "agreementFundingNonce"
       | "agreements"
       | "cancelAgreement"
       | "cancelStream"
+      | "claimFrozenStreamPayout"
       | "claimStream"
       | "claimableStreamAmount"
       | "createAgreement"
       | "createAgreementWithAuthorization"
+      | "createBatchStreams"
       | "createStream"
-      | "fundingNonce"
+      | "createStreamWithAuthorization"
+      | "employerAgentNonce"
+      | "frozenStreamPayouts"
+      | "getAgreementMilestones"
+      | "getAllAgreements"
+      | "getAllStreams"
+      | "isAgentActive"
       | "milestones"
       | "nextAgreementId"
       | "nextStreamId"
       | "payeeRegistry"
       | "releaseMilestone"
       | "revokeAgent"
+      | "revokeAllMyAgents"
+      | "streamFundingNonce"
       | "streams"
       | "submitDeliverable"
+      | "syncAgreementPayeeWallet"
+      | "syncStreamPayeeWallet"
       | "token"
+      | "updateAgentGuard"
   ): FunctionFragment;
 
   getEvent(
@@ -51,13 +212,31 @@ export interface AevumPayStreamInterface extends Interface {
       | "AgentGuardUpdated"
       | "AgreementCancelled"
       | "AgreementCreated"
+      | "BatchPayrollCreated"
       | "DeliverableSubmitted"
+      | "FrozenPayoutClaimed"
+      | "GlobalAgentsRevoked"
       | "MilestoneReleased"
+      | "PayeeWalletSynced"
       | "StreamCancelled"
       | "StreamClaimed"
       | "StreamCreated"
   ): EventFragment;
 
+  encodeFunctionData(
+    functionFragment: "agreementFundingNonce",
+    values: [
+      AddressLike,
+      AddressLike,
+      BytesLike,
+      BigNumberish[],
+      AddressLike,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BytesLike
+    ]
+  ): string;
   encodeFunctionData(
     functionFragment: "agreements",
     values: [BigNumberish]
@@ -68,6 +247,10 @@ export interface AevumPayStreamInterface extends Interface {
   ): string;
   encodeFunctionData(
     functionFragment: "cancelStream",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "claimFrozenStreamPayout",
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
@@ -87,6 +270,7 @@ export interface AevumPayStreamInterface extends Interface {
       BigNumberish[],
       AddressLike,
       BigNumberish,
+      BigNumberish,
       BigNumberish
     ]
   ): string;
@@ -102,20 +286,67 @@ export interface AevumPayStreamInterface extends Interface {
       BigNumberish,
       BigNumberish,
       BigNumberish,
+      AevumPayStream.EIP3009AuthStruct
+    ]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "createBatchStreams",
+    values: [
+      AddressLike[],
+      string[],
+      BigNumberish[],
       BigNumberish,
-      BytesLike,
       BigNumberish,
-      BytesLike,
-      BytesLike
+      BigNumberish
     ]
   ): string;
   encodeFunctionData(
     functionFragment: "createStream",
-    values: [AddressLike, string, BigNumberish, BigNumberish, BigNumberish]
+    values: [
+      AddressLike,
+      string,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish
+    ]
   ): string;
   encodeFunctionData(
-    functionFragment: "fundingNonce",
-    values: [BytesLike]
+    functionFragment: "createStreamWithAuthorization",
+    values: [
+      AddressLike,
+      AddressLike,
+      string,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      AevumPayStream.EIP3009AuthStruct
+    ]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "employerAgentNonce",
+    values: [AddressLike]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "frozenStreamPayouts",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getAgreementMilestones",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getAllAgreements",
+    values: [BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "getAllStreams",
+    values: [BigNumberish, BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "isAgentActive",
+    values: [BigNumberish]
   ): string;
   encodeFunctionData(
     functionFragment: "milestones",
@@ -142,6 +373,23 @@ export interface AevumPayStreamInterface extends Interface {
     values: [BigNumberish]
   ): string;
   encodeFunctionData(
+    functionFragment: "revokeAllMyAgents",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "streamFundingNonce",
+    values: [
+      AddressLike,
+      AddressLike,
+      BytesLike,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      BytesLike
+    ]
+  ): string;
+  encodeFunctionData(
     functionFragment: "streams",
     values: [BigNumberish]
   ): string;
@@ -149,8 +397,31 @@ export interface AevumPayStreamInterface extends Interface {
     functionFragment: "submitDeliverable",
     values: [BigNumberish, BigNumberish, string]
   ): string;
+  encodeFunctionData(
+    functionFragment: "syncAgreementPayeeWallet",
+    values: [BigNumberish]
+  ): string;
+  encodeFunctionData(
+    functionFragment: "syncStreamPayeeWallet",
+    values: [BigNumberish]
+  ): string;
   encodeFunctionData(functionFragment: "token", values?: undefined): string;
+  encodeFunctionData(
+    functionFragment: "updateAgentGuard",
+    values: [
+      BigNumberish,
+      AddressLike,
+      BigNumberish,
+      BigNumberish,
+      BigNumberish,
+      boolean
+    ]
+  ): string;
 
+  decodeFunctionResult(
+    functionFragment: "agreementFundingNonce",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "agreements", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "cancelAgreement",
@@ -158,6 +429,10 @@ export interface AevumPayStreamInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "cancelStream",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "claimFrozenStreamPayout",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -177,11 +452,39 @@ export interface AevumPayStreamInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(
+    functionFragment: "createBatchStreams",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
     functionFragment: "createStream",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
-    functionFragment: "fundingNonce",
+    functionFragment: "createStreamWithAuthorization",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "employerAgentNonce",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "frozenStreamPayouts",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "getAgreementMilestones",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "getAllAgreements",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "getAllStreams",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "isAgentActive",
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "milestones", data: BytesLike): Result;
@@ -205,12 +508,32 @@ export interface AevumPayStreamInterface extends Interface {
     functionFragment: "revokeAgent",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(
+    functionFragment: "revokeAllMyAgents",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "streamFundingNonce",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "streams", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "submitDeliverable",
     data: BytesLike
   ): Result;
+  decodeFunctionResult(
+    functionFragment: "syncAgreementPayeeWallet",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "syncStreamPayeeWallet",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "token", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "updateAgentGuard",
+    data: BytesLike
+  ): Result;
 }
 
 export namespace AgentGuardUpdatedEvent {
@@ -218,6 +541,7 @@ export namespace AgentGuardUpdatedEvent {
     agreementId: BigNumberish,
     aiAgent: AddressLike,
     agentPerTxCap: BigNumberish,
+    agentTotalCap: BigNumberish,
     agentExpiresAt: BigNumberish,
     revoked: boolean
   ];
@@ -225,6 +549,7 @@ export namespace AgentGuardUpdatedEvent {
     agreementId: bigint,
     aiAgent: string,
     agentPerTxCap: bigint,
+    agentTotalCap: bigint,
     agentExpiresAt: bigint,
     revoked: boolean
   ];
@@ -232,6 +557,7 @@ export namespace AgentGuardUpdatedEvent {
     agreementId: bigint;
     aiAgent: string;
     agentPerTxCap: bigint;
+    agentTotalCap: bigint;
     agentExpiresAt: bigint;
     revoked: boolean;
   }
@@ -263,9 +589,11 @@ export namespace AgreementCreatedEvent {
     employer: AddressLike,
     payee: AddressLike,
     payeeHandleHash: BytesLike,
+    payeeHandle: string,
     totalFunded: BigNumberish,
     aiAgent: AddressLike,
     agentPerTxCap: BigNumberish,
+    agentTotalCap: BigNumberish,
     agentExpiresAt: BigNumberish,
     gasless: boolean
   ];
@@ -274,9 +602,11 @@ export namespace AgreementCreatedEvent {
     employer: string,
     payee: string,
     payeeHandleHash: string,
+    payeeHandle: string,
     totalFunded: bigint,
     aiAgent: string,
     agentPerTxCap: bigint,
+    agentTotalCap: bigint,
     agentExpiresAt: bigint,
     gasless: boolean
   ];
@@ -285,11 +615,35 @@ export namespace AgreementCreatedEvent {
     employer: string;
     payee: string;
     payeeHandleHash: string;
+    payeeHandle: string;
     totalFunded: bigint;
     aiAgent: string;
     agentPerTxCap: bigint;
+    agentTotalCap: bigint;
     agentExpiresAt: bigint;
     gasless: boolean;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace BatchPayrollCreatedEvent {
+  export type InputTuple = [
+    employer: AddressLike,
+    streamCount: BigNumberish,
+    grandTotal: BigNumberish
+  ];
+  export type OutputTuple = [
+    employer: string,
+    streamCount: bigint,
+    grandTotal: bigint
+  ];
+  export interface OutputObject {
+    employer: string;
+    streamCount: bigint;
+    grandTotal: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -312,6 +666,41 @@ export namespace DeliverableSubmittedEvent {
     agreementId: bigint;
     milestoneIndex: bigint;
     deliverableUri: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace FrozenPayoutClaimedEvent {
+  export type InputTuple = [
+    streamId: BigNumberish,
+    newPayeeWallet: AddressLike,
+    amount: BigNumberish
+  ];
+  export type OutputTuple = [
+    streamId: bigint,
+    newPayeeWallet: string,
+    amount: bigint
+  ];
+  export interface OutputObject {
+    streamId: bigint;
+    newPayeeWallet: string;
+    amount: bigint;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace GlobalAgentsRevokedEvent {
+  export type InputTuple = [employer: AddressLike, newGuardNonce: BigNumberish];
+  export type OutputTuple = [employer: string, newGuardNonce: bigint];
+  export interface OutputObject {
+    employer: string;
+    newGuardNonce: bigint;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -353,21 +742,49 @@ export namespace MilestoneReleasedEvent {
   export type LogDescription = TypedLogDescription<Event>;
 }
 
+export namespace PayeeWalletSyncedEvent {
+  export type InputTuple = [
+    entityId: BigNumberish,
+    isStream: boolean,
+    previousWallet: AddressLike,
+    newWallet: AddressLike
+  ];
+  export type OutputTuple = [
+    entityId: bigint,
+    isStream: boolean,
+    previousWallet: string,
+    newWallet: string
+  ];
+  export interface OutputObject {
+    entityId: bigint;
+    isStream: boolean;
+    previousWallet: string;
+    newWallet: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
 export namespace StreamCancelledEvent {
   export type InputTuple = [
     streamId: BigNumberish,
     payeePayout: BigNumberish,
-    employerRefund: BigNumberish
+    employerRefund: BigNumberish,
+    payoutFrozen: boolean
   ];
   export type OutputTuple = [
     streamId: bigint,
     payeePayout: bigint,
-    employerRefund: bigint
+    employerRefund: bigint,
+    payoutFrozen: boolean
   ];
   export interface OutputObject {
     streamId: bigint;
     payeePayout: bigint;
     employerRefund: bigint;
+    payoutFrozen: boolean;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -399,8 +816,10 @@ export namespace StreamCreatedEvent {
     employer: AddressLike,
     payee: AddressLike,
     payeeHandleHash: BytesLike,
+    payeeHandle: string,
     totalAmount: BigNumberish,
     startTime: BigNumberish,
+    cliffTime: BigNumberish,
     endTime: BigNumberish,
     gasless: boolean
   ];
@@ -409,8 +828,10 @@ export namespace StreamCreatedEvent {
     employer: string,
     payee: string,
     payeeHandleHash: string,
+    payeeHandle: string,
     totalAmount: bigint,
     startTime: bigint,
+    cliffTime: bigint,
     endTime: bigint,
     gasless: boolean
   ];
@@ -419,8 +840,10 @@ export namespace StreamCreatedEvent {
     employer: string;
     payee: string;
     payeeHandleHash: string;
+    payeeHandle: string;
     totalAmount: bigint;
     startTime: bigint;
+    cliffTime: bigint;
     endTime: bigint;
     gasless: boolean;
   }
@@ -473,6 +896,22 @@ export interface AevumPayStream extends BaseContract {
     event?: TCEvent
   ): Promise<this>;
 
+  agreementFundingNonce: TypedContractMethod<
+    [
+      employer: AddressLike,
+      payee: AddressLike,
+      handleHash: BytesLike,
+      milestoneAmounts: BigNumberish[],
+      aiAgent: AddressLike,
+      agentPerTxCap: BigNumberish,
+      agentTotalCap: BigNumberish,
+      agentExpiresAt: BigNumberish,
+      salt: BytesLike
+    ],
+    [string],
+    "view"
+  >;
+
   agreements: TypedContractMethod<
     [arg0: BigNumberish],
     [
@@ -481,9 +920,13 @@ export interface AevumPayStream extends BaseContract {
         string,
         string,
         string,
+        string,
         bigint,
         bigint,
         string,
+        bigint,
+        bigint,
+        bigint,
         bigint,
         bigint,
         boolean,
@@ -494,11 +937,15 @@ export interface AevumPayStream extends BaseContract {
         employer: string;
         payee: string;
         payeeHandleHash: string;
+        payeeHandle: string;
         totalFunded: bigint;
         totalReleased: bigint;
         aiAgent: string;
         agentPerTxCap: bigint;
+        agentTotalCap: bigint;
+        agentSpent: bigint;
         agentExpiresAt: bigint;
+        employerGuardNonce: bigint;
         agentRevoked: boolean;
         cancelled: boolean;
         milestoneCount: bigint;
@@ -514,6 +961,12 @@ export interface AevumPayStream extends BaseContract {
   >;
 
   cancelStream: TypedContractMethod<
+    [streamId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
+  claimFrozenStreamPayout: TypedContractMethod<
     [streamId: BigNumberish],
     [void],
     "nonpayable"
@@ -539,6 +992,7 @@ export interface AevumPayStream extends BaseContract {
       milestoneAmounts: BigNumberish[],
       aiAgent: AddressLike,
       agentPerTxCap: BigNumberish,
+      agentTotalCap: BigNumberish,
       agentExpiresAt: BigNumberish
     ],
     [bigint],
@@ -554,15 +1008,24 @@ export interface AevumPayStream extends BaseContract {
       milestoneAmounts: BigNumberish[],
       aiAgent: AddressLike,
       agentPerTxCap: BigNumberish,
+      agentTotalCap: BigNumberish,
       agentExpiresAt: BigNumberish,
-      validAfter: BigNumberish,
-      validBefore: BigNumberish,
-      salt: BytesLike,
-      v: BigNumberish,
-      r: BytesLike,
-      s: BytesLike
+      auth: AevumPayStream.EIP3009AuthStruct
     ],
     [bigint],
+    "nonpayable"
+  >;
+
+  createBatchStreams: TypedContractMethod<
+    [
+      payees: AddressLike[],
+      payeeHandles: string[],
+      amounts: BigNumberish[],
+      startTime: BigNumberish,
+      cliffTime: BigNumberish,
+      endTime: BigNumberish
+    ],
+    [bigint[]],
     "nonpayable"
   >;
 
@@ -572,13 +1035,63 @@ export interface AevumPayStream extends BaseContract {
       payeeHandle: string,
       totalAmount: BigNumberish,
       startTime: BigNumberish,
+      cliffTime: BigNumberish,
       endTime: BigNumberish
     ],
     [bigint],
     "nonpayable"
   >;
 
-  fundingNonce: TypedContractMethod<[salt: BytesLike], [string], "view">;
+  createStreamWithAuthorization: TypedContractMethod<
+    [
+      employer: AddressLike,
+      payee: AddressLike,
+      payeeHandle: string,
+      totalAmount: BigNumberish,
+      startTime: BigNumberish,
+      cliffTime: BigNumberish,
+      endTime: BigNumberish,
+      auth: AevumPayStream.EIP3009AuthStruct
+    ],
+    [bigint],
+    "nonpayable"
+  >;
+
+  employerAgentNonce: TypedContractMethod<
+    [arg0: AddressLike],
+    [bigint],
+    "view"
+  >;
+
+  frozenStreamPayouts: TypedContractMethod<
+    [arg0: BigNumberish],
+    [bigint],
+    "view"
+  >;
+
+  getAgreementMilestones: TypedContractMethod<
+    [agreementId: BigNumberish],
+    [AevumPayStream.MilestoneStructOutput[]],
+    "view"
+  >;
+
+  getAllAgreements: TypedContractMethod<
+    [offset: BigNumberish, limit: BigNumberish],
+    [AevumPayStream.AgreementStructOutput[]],
+    "view"
+  >;
+
+  getAllStreams: TypedContractMethod<
+    [offset: BigNumberish, limit: BigNumberish],
+    [AevumPayStream.SalaryStreamStructOutput[]],
+    "view"
+  >;
+
+  isAgentActive: TypedContractMethod<
+    [agreementId: BigNumberish],
+    [[boolean, string] & { active: boolean; reason: string }],
+    "view"
+  >;
 
   milestones: TypedContractMethod<
     [arg0: BigNumberish, arg1: BigNumberish],
@@ -617,6 +1130,23 @@ export interface AevumPayStream extends BaseContract {
     "nonpayable"
   >;
 
+  revokeAllMyAgents: TypedContractMethod<[], [void], "nonpayable">;
+
+  streamFundingNonce: TypedContractMethod<
+    [
+      employer: AddressLike,
+      payee: AddressLike,
+      handleHash: BytesLike,
+      totalAmount: BigNumberish,
+      startTime: BigNumberish,
+      cliffTime: BigNumberish,
+      endTime: BigNumberish,
+      salt: BytesLike
+    ],
+    [string],
+    "view"
+  >;
+
   streams: TypedContractMethod<
     [arg0: BigNumberish],
     [
@@ -625,6 +1155,8 @@ export interface AevumPayStream extends BaseContract {
         string,
         string,
         string,
+        string,
+        bigint,
         bigint,
         bigint,
         bigint,
@@ -635,9 +1167,11 @@ export interface AevumPayStream extends BaseContract {
         employer: string;
         payee: string;
         payeeHandleHash: string;
+        payeeHandle: string;
         totalAmount: bigint;
         claimedAmount: bigint;
         startTime: bigint;
+        cliffTime: bigint;
         endTime: bigint;
         cancelled: boolean;
       }
@@ -655,12 +1189,54 @@ export interface AevumPayStream extends BaseContract {
     "nonpayable"
   >;
 
+  syncAgreementPayeeWallet: TypedContractMethod<
+    [agreementId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
+  syncStreamPayeeWallet: TypedContractMethod<
+    [streamId: BigNumberish],
+    [void],
+    "nonpayable"
+  >;
+
   token: TypedContractMethod<[], [string], "view">;
+
+  updateAgentGuard: TypedContractMethod<
+    [
+      agreementId: BigNumberish,
+      aiAgent: AddressLike,
+      agentPerTxCap: BigNumberish,
+      agentTotalCap: BigNumberish,
+      agentExpiresAt: BigNumberish,
+      revoked: boolean
+    ],
+    [void],
+    "nonpayable"
+  >;
 
   getFunction<T extends ContractMethod = ContractMethod>(
     key: string | FunctionFragment
   ): T;
 
+  getFunction(
+    nameOrSignature: "agreementFundingNonce"
+  ): TypedContractMethod<
+    [
+      employer: AddressLike,
+      payee: AddressLike,
+      handleHash: BytesLike,
+      milestoneAmounts: BigNumberish[],
+      aiAgent: AddressLike,
+      agentPerTxCap: BigNumberish,
+      agentTotalCap: BigNumberish,
+      agentExpiresAt: BigNumberish,
+      salt: BytesLike
+    ],
+    [string],
+    "view"
+  >;
   getFunction(
     nameOrSignature: "agreements"
   ): TypedContractMethod<
@@ -671,9 +1247,13 @@ export interface AevumPayStream extends BaseContract {
         string,
         string,
         string,
+        string,
         bigint,
         bigint,
         string,
+        bigint,
+        bigint,
+        bigint,
         bigint,
         bigint,
         boolean,
@@ -684,11 +1264,15 @@ export interface AevumPayStream extends BaseContract {
         employer: string;
         payee: string;
         payeeHandleHash: string;
+        payeeHandle: string;
         totalFunded: bigint;
         totalReleased: bigint;
         aiAgent: string;
         agentPerTxCap: bigint;
+        agentTotalCap: bigint;
+        agentSpent: bigint;
         agentExpiresAt: bigint;
+        employerGuardNonce: bigint;
         agentRevoked: boolean;
         cancelled: boolean;
         milestoneCount: bigint;
@@ -701,6 +1285,9 @@ export interface AevumPayStream extends BaseContract {
   ): TypedContractMethod<[agreementId: BigNumberish], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "cancelStream"
+  ): TypedContractMethod<[streamId: BigNumberish], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "claimFrozenStreamPayout"
   ): TypedContractMethod<[streamId: BigNumberish], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "claimStream"
@@ -718,6 +1305,7 @@ export interface AevumPayStream extends BaseContract {
       milestoneAmounts: BigNumberish[],
       aiAgent: AddressLike,
       agentPerTxCap: BigNumberish,
+      agentTotalCap: BigNumberish,
       agentExpiresAt: BigNumberish
     ],
     [bigint],
@@ -734,15 +1322,25 @@ export interface AevumPayStream extends BaseContract {
       milestoneAmounts: BigNumberish[],
       aiAgent: AddressLike,
       agentPerTxCap: BigNumberish,
+      agentTotalCap: BigNumberish,
       agentExpiresAt: BigNumberish,
-      validAfter: BigNumberish,
-      validBefore: BigNumberish,
-      salt: BytesLike,
-      v: BigNumberish,
-      r: BytesLike,
-      s: BytesLike
+      auth: AevumPayStream.EIP3009AuthStruct
     ],
     [bigint],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "createBatchStreams"
+  ): TypedContractMethod<
+    [
+      payees: AddressLike[],
+      payeeHandles: string[],
+      amounts: BigNumberish[],
+      startTime: BigNumberish,
+      cliffTime: BigNumberish,
+      endTime: BigNumberish
+    ],
+    [bigint[]],
     "nonpayable"
   >;
   getFunction(
@@ -753,14 +1351,62 @@ export interface AevumPayStream extends BaseContract {
       payeeHandle: string,
       totalAmount: BigNumberish,
       startTime: BigNumberish,
+      cliffTime: BigNumberish,
       endTime: BigNumberish
     ],
     [bigint],
     "nonpayable"
   >;
   getFunction(
-    nameOrSignature: "fundingNonce"
-  ): TypedContractMethod<[salt: BytesLike], [string], "view">;
+    nameOrSignature: "createStreamWithAuthorization"
+  ): TypedContractMethod<
+    [
+      employer: AddressLike,
+      payee: AddressLike,
+      payeeHandle: string,
+      totalAmount: BigNumberish,
+      startTime: BigNumberish,
+      cliffTime: BigNumberish,
+      endTime: BigNumberish,
+      auth: AevumPayStream.EIP3009AuthStruct
+    ],
+    [bigint],
+    "nonpayable"
+  >;
+  getFunction(
+    nameOrSignature: "employerAgentNonce"
+  ): TypedContractMethod<[arg0: AddressLike], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "frozenStreamPayouts"
+  ): TypedContractMethod<[arg0: BigNumberish], [bigint], "view">;
+  getFunction(
+    nameOrSignature: "getAgreementMilestones"
+  ): TypedContractMethod<
+    [agreementId: BigNumberish],
+    [AevumPayStream.MilestoneStructOutput[]],
+    "view"
+  >;
+  getFunction(
+    nameOrSignature: "getAllAgreements"
+  ): TypedContractMethod<
+    [offset: BigNumberish, limit: BigNumberish],
+    [AevumPayStream.AgreementStructOutput[]],
+    "view"
+  >;
+  getFunction(
+    nameOrSignature: "getAllStreams"
+  ): TypedContractMethod<
+    [offset: BigNumberish, limit: BigNumberish],
+    [AevumPayStream.SalaryStreamStructOutput[]],
+    "view"
+  >;
+  getFunction(
+    nameOrSignature: "isAgentActive"
+  ): TypedContractMethod<
+    [agreementId: BigNumberish],
+    [[boolean, string] & { active: boolean; reason: string }],
+    "view"
+  >;
   getFunction(
     nameOrSignature: "milestones"
   ): TypedContractMethod<
@@ -801,6 +1447,25 @@ export interface AevumPayStream extends BaseContract {
     nameOrSignature: "revokeAgent"
   ): TypedContractMethod<[agreementId: BigNumberish], [void], "nonpayable">;
   getFunction(
+    nameOrSignature: "revokeAllMyAgents"
+  ): TypedContractMethod<[], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "streamFundingNonce"
+  ): TypedContractMethod<
+    [
+      employer: AddressLike,
+      payee: AddressLike,
+      handleHash: BytesLike,
+      totalAmount: BigNumberish,
+      startTime: BigNumberish,
+      cliffTime: BigNumberish,
+      endTime: BigNumberish,
+      salt: BytesLike
+    ],
+    [string],
+    "view"
+  >;
+  getFunction(
     nameOrSignature: "streams"
   ): TypedContractMethod<
     [arg0: BigNumberish],
@@ -810,6 +1475,8 @@ export interface AevumPayStream extends BaseContract {
         string,
         string,
         string,
+        string,
+        bigint,
         bigint,
         bigint,
         bigint,
@@ -820,9 +1487,11 @@ export interface AevumPayStream extends BaseContract {
         employer: string;
         payee: string;
         payeeHandleHash: string;
+        payeeHandle: string;
         totalAmount: bigint;
         claimedAmount: bigint;
         startTime: bigint;
+        cliffTime: bigint;
         endTime: bigint;
         cancelled: boolean;
       }
@@ -841,8 +1510,28 @@ export interface AevumPayStream extends BaseContract {
     "nonpayable"
   >;
   getFunction(
+    nameOrSignature: "syncAgreementPayeeWallet"
+  ): TypedContractMethod<[agreementId: BigNumberish], [void], "nonpayable">;
+  getFunction(
+    nameOrSignature: "syncStreamPayeeWallet"
+  ): TypedContractMethod<[streamId: BigNumberish], [void], "nonpayable">;
+  getFunction(
     nameOrSignature: "token"
   ): TypedContractMethod<[], [string], "view">;
+  getFunction(
+    nameOrSignature: "updateAgentGuard"
+  ): TypedContractMethod<
+    [
+      agreementId: BigNumberish,
+      aiAgent: AddressLike,
+      agentPerTxCap: BigNumberish,
+      agentTotalCap: BigNumberish,
+      agentExpiresAt: BigNumberish,
+      revoked: boolean
+    ],
+    [void],
+    "nonpayable"
+  >;
 
   getEvent(
     key: "AgentGuardUpdated"
@@ -866,6 +1555,13 @@ export interface AevumPayStream extends BaseContract {
     AgreementCreatedEvent.OutputObject
   >;
   getEvent(
+    key: "BatchPayrollCreated"
+  ): TypedContractEvent<
+    BatchPayrollCreatedEvent.InputTuple,
+    BatchPayrollCreatedEvent.OutputTuple,
+    BatchPayrollCreatedEvent.OutputObject
+  >;
+  getEvent(
     key: "DeliverableSubmitted"
   ): TypedContractEvent<
     DeliverableSubmittedEvent.InputTuple,
@@ -873,11 +1569,32 @@ export interface AevumPayStream extends BaseContract {
     DeliverableSubmittedEvent.OutputObject
   >;
   getEvent(
+    key: "FrozenPayoutClaimed"
+  ): TypedContractEvent<
+    FrozenPayoutClaimedEvent.InputTuple,
+    FrozenPayoutClaimedEvent.OutputTuple,
+    FrozenPayoutClaimedEvent.OutputObject
+  >;
+  getEvent(
+    key: "GlobalAgentsRevoked"
+  ): TypedContractEvent<
+    GlobalAgentsRevokedEvent.InputTuple,
+    GlobalAgentsRevokedEvent.OutputTuple,
+    GlobalAgentsRevokedEvent.OutputObject
+  >;
+  getEvent(
     key: "MilestoneReleased"
   ): TypedContractEvent<
     MilestoneReleasedEvent.InputTuple,
     MilestoneReleasedEvent.OutputTuple,
     MilestoneReleasedEvent.OutputObject
+  >;
+  getEvent(
+    key: "PayeeWalletSynced"
+  ): TypedContractEvent<
+    PayeeWalletSyncedEvent.InputTuple,
+    PayeeWalletSyncedEvent.OutputTuple,
+    PayeeWalletSyncedEvent.OutputObject
   >;
   getEvent(
     key: "StreamCancelled"
@@ -902,7 +1619,7 @@ export interface AevumPayStream extends BaseContract {
   >;
 
   filters: {
-    "AgentGuardUpdated(uint256,address,uint256,uint64,bool)": TypedContractEvent<
+    "AgentGuardUpdated(uint256,address,uint256,uint256,uint64,bool)": TypedContractEvent<
       AgentGuardUpdatedEvent.InputTuple,
       AgentGuardUpdatedEvent.OutputTuple,
       AgentGuardUpdatedEvent.OutputObject
@@ -924,7 +1641,7 @@ export interface AevumPayStream extends BaseContract {
       AgreementCancelledEvent.OutputObject
     >;
 
-    "AgreementCreated(uint256,address,address,bytes32,uint256,address,uint256,uint64,bool)": TypedContractEvent<
+    "AgreementCreated(uint256,address,address,bytes32,string,uint256,address,uint256,uint256,uint64,bool)": TypedContractEvent<
       AgreementCreatedEvent.InputTuple,
       AgreementCreatedEvent.OutputTuple,
       AgreementCreatedEvent.OutputObject
@@ -933,6 +1650,17 @@ export interface AevumPayStream extends BaseContract {
       AgreementCreatedEvent.InputTuple,
       AgreementCreatedEvent.OutputTuple,
       AgreementCreatedEvent.OutputObject
+    >;
+
+    "BatchPayrollCreated(address,uint256,uint256)": TypedContractEvent<
+      BatchPayrollCreatedEvent.InputTuple,
+      BatchPayrollCreatedEvent.OutputTuple,
+      BatchPayrollCreatedEvent.OutputObject
+    >;
+    BatchPayrollCreated: TypedContractEvent<
+      BatchPayrollCreatedEvent.InputTuple,
+      BatchPayrollCreatedEvent.OutputTuple,
+      BatchPayrollCreatedEvent.OutputObject
     >;
 
     "DeliverableSubmitted(uint256,uint256,string)": TypedContractEvent<
@@ -946,6 +1674,28 @@ export interface AevumPayStream extends BaseContract {
       DeliverableSubmittedEvent.OutputObject
     >;
 
+    "FrozenPayoutClaimed(uint256,address,uint256)": TypedContractEvent<
+      FrozenPayoutClaimedEvent.InputTuple,
+      FrozenPayoutClaimedEvent.OutputTuple,
+      FrozenPayoutClaimedEvent.OutputObject
+    >;
+    FrozenPayoutClaimed: TypedContractEvent<
+      FrozenPayoutClaimedEvent.InputTuple,
+      FrozenPayoutClaimedEvent.OutputTuple,
+      FrozenPayoutClaimedEvent.OutputObject
+    >;
+
+    "GlobalAgentsRevoked(address,uint64)": TypedContractEvent<
+      GlobalAgentsRevokedEvent.InputTuple,
+      GlobalAgentsRevokedEvent.OutputTuple,
+      GlobalAgentsRevokedEvent.OutputObject
+    >;
+    GlobalAgentsRevoked: TypedContractEvent<
+      GlobalAgentsRevokedEvent.InputTuple,
+      GlobalAgentsRevokedEvent.OutputTuple,
+      GlobalAgentsRevokedEvent.OutputObject
+    >;
+
     "MilestoneReleased(uint256,uint256,address,address,uint256,bytes32,bool)": TypedContractEvent<
       MilestoneReleasedEvent.InputTuple,
       MilestoneReleasedEvent.OutputTuple,
@@ -957,7 +1707,18 @@ export interface AevumPayStream extends BaseContract {
       MilestoneReleasedEvent.OutputObject
     >;
 
-    "StreamCancelled(uint256,uint256,uint256)": TypedContractEvent<
+    "PayeeWalletSynced(uint256,bool,address,address)": TypedContractEvent<
+      PayeeWalletSyncedEvent.InputTuple,
+      PayeeWalletSyncedEvent.OutputTuple,
+      PayeeWalletSyncedEvent.OutputObject
+    >;
+    PayeeWalletSynced: TypedContractEvent<
+      PayeeWalletSyncedEvent.InputTuple,
+      PayeeWalletSyncedEvent.OutputTuple,
+      PayeeWalletSyncedEvent.OutputObject
+    >;
+
+    "StreamCancelled(uint256,uint256,uint256,bool)": TypedContractEvent<
       StreamCancelledEvent.InputTuple,
       StreamCancelledEvent.OutputTuple,
       StreamCancelledEvent.OutputObject
@@ -979,7 +1740,7 @@ export interface AevumPayStream extends BaseContract {
       StreamClaimedEvent.OutputObject
     >;
 
-    "StreamCreated(uint256,address,address,bytes32,uint256,uint64,uint64,bool)": TypedContractEvent<
+    "StreamCreated(uint256,address,address,bytes32,string,uint256,uint64,uint64,uint64,bool)": TypedContractEvent<
       StreamCreatedEvent.InputTuple,
       StreamCreatedEvent.OutputTuple,
       StreamCreatedEvent.OutputObject
