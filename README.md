@@ -64,14 +64,30 @@ flowchart LR
 
 ---
 
-## Deployed Contracts (QDay Aevum Testnet · Chain ID 44005)
+## Deployed & Verified Contracts (QDay Aevum Testnet · Chain ID 44005)
 
-| Component | Address / URL |
-| --- | --- |
-| **tUSD8 (Official)** | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
-| **PayeeRegistry (v2)** | *Run `npm run deploy:aevum` and paste address from `deployments/aevum-44005.json`* |
-| **AevumPayStream (v2)** | *Run `npm run deploy:aevum` and paste address from `deployments/aevum-44005.json`* |
-| **Live Testnet E2E Log** | Generated automatically into `docs/TESTNET_TX_LOG.md` via `npm run demo:e2e` |
+| Component | Verified Address & Explorer Source | Deploy Tx |
+| --- | --- | --- |
+| **tUSD8 (Official)** | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) | Official QDay FiatTokenV2 |
+| **PayeeRegistry (v2 · Verified)** | [`0x63B5c9B2164f8CA0De8b3B30869420E1B371C4f0`](https://explorer-test.qday.info/address/0x63B5c9B2164f8CA0De8b3B30869420E1B371C4f0#code) | [`0x69056d8a...`](https://explorer-test.qday.info/tx/0x69056d8a13cb8acfb0ca6b574d0c04e622efa4397a16997bf19009c36bc1867e) |
+| **AevumPayStream (v2 · Verified)** | [`0x63889104fB3F827deF4350e18C84C37263A35911`](https://explorer-test.qday.info/address/0x63889104fB3F827deF4350e18C84C37263A35911#code) | [`0x833e710c...`](https://explorer-test.qday.info/tx/0x833e710cadff755905fd8f92b6fdc2e085a85be4b4de3880fb1e2ba44c2f2222) |
+
+### Live End-to-End Testnet Proof (`explorer-test.qday.info`)
+
+Full verifiable lifecycle executed on QDay Aevum Testnet (see [docs/TESTNET_TX_LOG.md](docs/TESTNET_TX_LOG.md) and [deployments/aevum-44005.json](deployments/aevum-44005.json)):
+
+| Step | Action | Live QDay Aevum Tx | Proof |
+| --- | --- | --- | --- |
+| 1 | Gasless EIP-712 CoP Onboarding (`registerPayeeWithSig`) | [`0x69c1b23b...`](https://explorer-test.qday.info/tx/0x69c1b23b413e2e126f8cbf6d646b9b720e7cee7c401d256f57a0ae7ae8e2699f) | Payee spent **0 tQDAY** |
+| 2 | Employer On-Chain Attestation (`attestPayee`) | [`0xf76fa57d...`](https://explorer-test.qday.info/tx/0xf76fa57db557f3a647a4b8c66292e6cd16dd6ff553f092601c62091aea5d53e8) | Endorsed CoP profile |
+| 3 | Gasless EIP-3009 Milestone Escrow (`createAgreementWithAuthorization`) | [`0x0bd913c1...`](https://explorer-test.qday.info/tx/0x0bd913c1358997f1af7655dd7a7882871b594de41eeb4f92d14915f535ee13a4) | 0.60 `tUSD8` · parameter-bound nonce |
+| 4 | Scoped AI Agent Autonomous Release (`releaseMilestone`) | [`0x967f7358...`](https://explorer-test.qday.info/tx/0x967f7358c27e787594897f38b0162f586d4c8e1d9a68a48b490f53e780c0ad04) | 0.20 `tUSD8` paid within `0.25` cap |
+| 5 | 1-Tx AI Agent Kill-Switch (`revokeAgent`) | [`0xa6f19b99...`](https://explorer-test.qday.info/tx/0xa6f19b9921a624d7ddc4b9279830880abf9b9cad6aa78d8164553093f7011ca3) | Instant revocation on-chain |
+| 6 | Cancel Agreement & Unreleased Refund (`cancelAgreement`) | [`0x4a8c748f...`](https://explorer-test.qday.info/tx/0x4a8c748fa20b3c5c8094bc925a6e14c5a6a990224d8f0e4880fcd4496e46c2ff) | 0.40 `tUSD8` refunded |
+| 7 | Gasless EIP-3009 Salary Stream (`createStreamWithAuthorization`) | [`0xaf7ffe8e...`](https://explorer-test.qday.info/tx/0xaf7ffe8e45d5a8649a0cd454003809dbb52c0fbdc44e47c485beba0c962f1010) | 0.30 `tUSD8` linear per-second stream |
+| 8 | Gasless Relayer Stream Claim (`claimStream`) | [`0xea61da6f...`](https://explorer-test.qday.info/tx/0xea61da6f527b0b93c581a30c63e2555174e2762bf7d525337f750cefaee20167) | Payee received vested `tUSD8` with **0 gas** |
+| 9 | Pro-Rata Stream Cancellation (`cancelStream`) | [`0x3c6dd366...`](https://explorer-test.qday.info/tx/0x3c6dd36694d1266127ce5aa4ba2241d64c91f53e5e69a69915c81add491cd96a) | Exact final split + employer refund |
+| 10 | Live Seeded Demo Escrow (#2) & 14-Day Active Stream (#2) | [`0x68b8204e...`](https://explorer-test.qday.info/tx/0x68b8204ed415dad202e553de3feac724c1dd07769fadefda03825c784427d1fe) · [`0x39df7492...`](https://explorer-test.qday.info/tx/0x39df7492a0b3fa3c22e4c98c854bc4b1b5cf0933e4dacbdd8f781722e21351f9) | Live active `@alice.dev` state visible in UI |
 
 ---
 

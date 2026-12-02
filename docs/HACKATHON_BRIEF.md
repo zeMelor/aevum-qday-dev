@@ -68,10 +68,10 @@
 
 ## 5. Чек-лист до сдачи (11 декабря, 13:00 UTC+5)
 
-- [ ] Забрать тестовые `1 tQDAY + 5 tUSD8` в Discord `#faucet` на свежий тестовый кошелёк
-- [ ] Прогнать `npm.cmd run deploy:aevum` и задеплоить `PayeeRegistry` и `AevumPayStream` на Aevum Testnet (`44005`)
-- [ ] Верифицировать исходный код обоих контрактов на `https://explorer-test.qday.info`
-- [ ] Прогнать живые транзакции на тестнете (`registerPayee`, `createAgreement` / EIP-3009, `releaseMilestone`, `revokeAgent`, `createStream` + `claimStream`) и записать tx-хеши в `README.md`
-- [ ] Добавить серверный EIP-3009 Relayer (например, API-роут на Vercel/Express) и задеплоить фронтенд на живой URL (Vercel / GitHub Pages)
+- [x] Забрать тестовые `1 tQDAY + 5 tUSD8` в Discord `#faucet` на свежий тестовый кошелёк
+- [x] Прогнать `npm.cmd run deploy:aevum` и задеплоить `PayeeRegistry` и `AevumPayStream` на Aevum Testnet (`44005`)
+- [x] Верифицировать исходный код обоих контрактов на `https://explorer-test.qday.info`
+- [x] Прогнать живые транзакции на тестнете (`registerPayee`, `createAgreement` / EIP-3009, `releaseMilestone`, `revokeAgent`, `createStream` + `claimStream`) и записать tx-хеши в `README.md`
+- [ ] Задеплоить фронтенд + готовые Vercel API-роуты (`web/api/`) на живой URL (Vercel, Root Directory `web`)
 - [ ] Записать чёткое 2–3-минутное видео-демо (показать живые транзакции на эксплорере + блокировку spoofing + prompt-injection защиту)
-- [ ] Переключить репозиторий в **Public** (или вылить чистый публичный релиз) и сдать BUIDL на https://dorahacks.io/hackathon/qday до **11.12.2026 13:00 UTC+5**
+- [ ] Переключить репозиторий в **Public** (и пушнуть свежие коммиты) и сдать BUIDL на https://dorahacks.io/hackathon/qday до **11.12.2026 13:00 UTC+5**

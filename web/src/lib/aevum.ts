@@ -25,9 +25,11 @@ export const TUSD8_ADDRESS: Address = '0x456569838f1d43009A91ebA4263147Afd723348
 export const TUSD8_DECIMALS = 6;
 export const LEGACY_GAS_PRICE = 1_500_000_000n;
 
-export const PAYEE_REGISTRY_ADDRESS = (import.meta.env.VITE_PAYEE_REGISTRY_ADDRESS || '') as Address | '';
-export const PAYSTREAM_ADDRESS = (import.meta.env.VITE_PAYSTREAM_ADDRESS || '') as Address | '';
-export const DEPLOY_BLOCK = Number(import.meta.env.VITE_DEPLOY_BLOCK || '0');
+export const PAYEE_REGISTRY_ADDRESS = (import.meta.env.VITE_PAYEE_REGISTRY_ADDRESS ||
+  '0x63B5c9B2164f8CA0De8b3B30869420E1B371C4f0') as Address;
+export const PAYSTREAM_ADDRESS = (import.meta.env.VITE_PAYSTREAM_ADDRESS ||
+  '0x63889104fB3F827deF4350e18C84C37263A35911') as Address;
+export const DEPLOY_BLOCK = Number(import.meta.env.VITE_DEPLOY_BLOCK || '4678758');
 
 export const EXPLORER_BASE = 'https://explorer-test.qday.info';
 export const txLink = (hash: string) => `${EXPLORER_BASE}/tx/${hash}`;

@@ -1,0 +1,20 @@
+{
+  "network": "qday-aevum-testnet",
+  "chainId": 44005,
+  "deployedAt": "2026-12-02T10:39:01.633Z",
+  "deployBlock": 4678758,
+  "deployer": "0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95",
+  "tUSD8": "0x456569838f1d43009A91ebA4263147Afd7233483",
+  "contracts": {
+    "PayeeRegistry": {
+      "address": "0x63B5c9B2164f8CA0De8b3B30869420E1B371C4f0",
+      "txHash": "0x69056d8a13cb8acfb0ca6b574d0c04e622efa4397a16997bf19009c36bc1867e",
+      "explorerUrl": "https://explorer-test.qday.info/address/0x63B5c9B2164f8CA0De8b3B30869420E1B371C4f0"
+    },
+    "AevumPayStream": {
+      "address": "0x63889104fB3F827deF4350e18C84C37263A35911",
+      "txHash": "0x833e710cadff755905fd8f92b6fdc2e085a85be4b4de3880fb1e2ba44c2f2222",
+      "explorerUrl": "https://explorer-test.qday.info/address/0x63889104fB3F827deF4350e18C84C37263A35911"
+    }
+  }
+}

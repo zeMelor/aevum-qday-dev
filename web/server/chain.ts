@@ -96,9 +96,11 @@ export function getEnv(name: string): string {
 export function getServerConfig() {
   const rpcUrl = getEnv('AEVUM_RPC_URL') || 'https://rpc-test.qday.info';
   const payeeRegistryAddress = (getEnv('PAYEE_REGISTRY_ADDRESS') ||
-    getEnv('VITE_PAYEE_REGISTRY_ADDRESS')) as Address | '';
+    getEnv('VITE_PAYEE_REGISTRY_ADDRESS') ||
+    '0x63B5c9B2164f8CA0De8b3B30869420E1B371C4f0') as Address;
   const payStreamAddress = (getEnv('PAYSTREAM_ADDRESS') ||
-    getEnv('VITE_PAYSTREAM_ADDRESS')) as Address | '';
+    getEnv('VITE_PAYSTREAM_ADDRESS') ||
+    '0x63889104fB3F827deF4350e18C84C37263A35911') as Address;
   const relayerKey = getEnv('RELAYER_PRIVATE_KEY') as Hex | '';
   const aiAgentKey = (getEnv('AI_AGENT_PRIVATE_KEY') || relayerKey) as Hex | '';
   const geminiApiKey = getEnv('GEMINI_API_KEY');

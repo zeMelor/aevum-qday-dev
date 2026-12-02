@@ -42,8 +42,12 @@ export function CopTab({
   onAttestPayee,
   onCopCheckLogged,
 }: CopTabProps) {
+  const aliceProfile = payees.find((p) => p.handle.toLowerCase() === '@alice.dev') ?? payees[0];
+  const aliceWallet = aliceProfile?.wallet ?? '0x13272A59cac9D74cAe0F649966940d320538E10E';
+  const poisonedAliceWallet = `${aliceWallet.slice(0, -1)}${aliceWallet.endsWith('E') || aliceWallet.endsWith('e') ? 'F' : 'E'}`;
+
   const [checkHandle, setCheckHandle] = useState('@alice.dev');
-  const [checkWallet, setCheckWallet] = useState('0x70997970C51812dc3A010C7d01b50e0d17dc79C8');
+  const [checkWallet, setCheckWallet] = useState<string>(aliceWallet);
   const [checkLegalName, setCheckLegalName] = useState('Alice Developer LLC');
 
   const [newHandle, setNewHandle] = useState('@carol.ai');
@@ -184,8 +188,8 @@ export function CopTab({
             onClick={() =>
               applyPreset(
                 '@alice.dev',
-                payees[0]?.wallet ?? '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
-                payees[0]?.legalNameHint ?? 'Alice Developer LLC',
+                aliceWallet,
+                aliceProfile?.legalNameHint ?? 'Alice Developer LLC',
                 'MATCH'
               )
             }
@@ -198,21 +202,21 @@ export function CopTab({
             onClick={() =>
               applyPreset(
                 '@alice.dev',
-                '0x70997970C51812dc3A010C7d01b50e0d17dc79C9',
+                poisonedAliceWallet,
                 'Alice Developer LLC',
                 'WALLET_MISMATCH'
               )
             }
             className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-500/20"
           >
-            🎣 Address Poisoning (last char C8→C9)
+            🎣 Address Poisoning (last char spoofed)
           </button>
           <button
             type="button"
             onClick={() =>
               applyPreset(
                 '@alice.dev',
-                payees[0]?.wallet ?? '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+                aliceWallet,
                 'Evil Shell Corp Ltd',
                 'NAME_MISMATCH'
               )
