@@ -29,6 +29,7 @@ import {
   txLink,
 } from './lib/aevum';
 import { runAudit } from './lib/aiAuditor';
+import { exportTreasuryCsv } from './lib/export';
 import { OverviewTab } from './components/OverviewTab';
 import { CopTab } from './components/CopTab';
 import { EscrowTab } from './components/EscrowTab';
@@ -39,6 +40,7 @@ import {
   IconAudit,
   IconBell,
   IconClose,
+  IconDownload,
   IconExternal,
   IconIdentity,
   IconLedger,
@@ -49,15 +51,18 @@ import {
   IconWallet,
 } from './components/Icons';
 import { LegalModal, type LegalDoc } from './components/LegalModal';
+import { ReceiptModal } from './components/ReceiptModal';
 import type {
   AgreementItem,
   AuditLogEntry,
   AuditResult,
   CopStatus,
   PayeeEntry,
+  ReceiptData,
   ServerHealth,
   StreamItem,
   Tab,
+  WorkspaceRole,
 } from './types';
 
 const STATUS_MAP = ['PENDING', 'SUBMITTED', 'RELEASED', 'CANCELLED'] as const;
@@ -148,8 +153,14 @@ function makeInitialFallbackData() {
 export default function App() {
   const initial = makeInitialFallbackData();
   const [tab, setTab] = useState<Tab>('overview');
+  const [workspaceRole, setWorkspaceRole] = useState<WorkspaceRole>('employer');
   const navigateTab = useCallback((next: Tab) => {
     setTab(next);
+    setToast(null);
+  }, []);
+  const switchWorkspaceRole = useCallback((nextRole: WorkspaceRole) => {
+    setWorkspaceRole(nextRole);
+    setTab('overview');
     setToast(null);
   }, []);
   const [account, setAccount] = useState<Address | null>(null);
@@ -158,6 +169,7 @@ export default function App() {
   const [tusd8Bal, setTusd8Bal] = useState<string>('0.00');
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'ok' | 'err' } | null>(null);
   const [legalDoc, setLegalDoc] = useState<LegalDoc>(null);
+  const [activeReceipt, setActiveReceipt] = useState<ReceiptData | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -670,6 +682,242 @@ export default function App() {
       prev.map((p) => (p.handle === handle ? { ...p, attestationCount: p.attestationCount + 1 } : p))
     );
     addLog('PayeeAttested', `Employer endorsed ${handle}`, 'ok', 'sandbox');
+  };
+
+  const handleRotateWallet = async (handle: string, newWallet: Address) => {
+    if (!/^0x[a-fA-F0-9]{40}$/.test(newWallet)) {
+      notify('Enter a valid 42-character 0x wallet address.', 'err');
+      return;
+    }
+
+    if (liveContractsConfigured && account && PAYEE_REGISTRY_ADDRESS) {
+      try {
+        const walletClient = getWalletClient();
+        const hash = await walletClient.writeContract({
+          address: PAYEE_REGISTRY_ADDRESS,
+          abi: payeeRegistryAbi,
+          functionName: 'rotateWallet',
+          args: [handle, newWallet],
+          gasPrice: LEGACY_GAS_PRICE,
+        });
+        addLog(
+          'PayeeWalletRotated (On-Chain)',
+          `${handle} rotated to ${shortAddr(newWallet)}. Sync active escrows & streams.`,
+          'ok',
+          'onchain',
+          hash
+        );
+        try {
+          await publicClient.waitForTransactionReceipt({ hash });
+        } catch {
+          // sync best-effort
+        }
+        await syncFromChain();
+        notify(`Rotated ${handle} to ${shortAddr(newWallet)} on QDay Aevum.`, 'ok');
+        markTourStep(1);
+        return;
+      } catch (err) {
+        const msg = parseViemError(err);
+        addLog('Wallet Rotation Reverted', msg, 'blocked', 'onchain');
+        notify(msg, 'err');
+        return;
+      }
+    }
+
+    setPayees((prev) =>
+      prev.map((p) => (p.handle === handle ? { ...p, wallet: newWallet, active: true } : p))
+    );
+    addLog(
+      'PayeeWalletRotated',
+      `${handle} rotated to ${shortAddr(newWallet)}. Active escrows and streams can now sync to the new wallet.`,
+      'ok',
+      'sandbox'
+    );
+    notify(`Rotated ${handle} to ${shortAddr(newWallet)}. Sync active escrows & streams.`, 'ok');
+    markTourStep(1);
+  };
+
+  const handleSubmitDeliverable = async (agreementId: number, milestoneIdx: number, uri: string) => {
+    const trimmed = uri.trim();
+    if (!trimmed) {
+      notify('Enter a deliverable link (GitHub PR, commit, or IPFS URI).', 'err');
+      return;
+    }
+
+    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+      try {
+        const walletClient = getWalletClient();
+        const hash = await walletClient.writeContract({
+          address: PAYSTREAM_ADDRESS,
+          abi: payStreamAbi,
+          functionName: 'submitDeliverable',
+          args: [BigInt(agreementId), BigInt(milestoneIdx), trimmed],
+          gasPrice: LEGACY_GAS_PRICE,
+        });
+        addLog(
+          'DeliverableSubmitted (On-Chain)',
+          `Escrow #${agreementId} M${milestoneIdx + 1}: ${trimmed}`,
+          'ok',
+          'onchain',
+          hash
+        );
+        try {
+          await publicClient.waitForTransactionReceipt({ hash });
+        } catch {
+          // sync best-effort
+        }
+        await syncFromChain();
+        notify(`Deliverable submitted on-chain for Escrow #${agreementId} M${milestoneIdx + 1}.`, 'ok');
+        return;
+      } catch (err) {
+        const msg = parseViemError(err);
+        addLog('Deliverable Submission Reverted', msg, 'blocked', 'onchain');
+        notify(msg, 'err');
+        return;
+      }
+    }
+
+    setAgreements((prev) =>
+      prev.map((a) =>
+        a.id !== agreementId
+          ? a
+          : {
+              ...a,
+              milestones: a.milestones.map((m) =>
+                m.id === milestoneIdx
+                  ? { ...m, deliverableUri: trimmed, status: m.status === 'RELEASED' ? 'RELEASED' : 'SUBMITTED' }
+                  : m
+              ),
+            }
+      )
+    );
+    addLog(
+      'DeliverableSubmitted',
+      `Escrow #${agreementId} M${milestoneIdx + 1}: ${trimmed}`,
+      'ok',
+      'sandbox'
+    );
+    notify(`Submitted deliverable for Escrow #${agreementId} M${milestoneIdx + 1}. Ready for AI Audit.`, 'ok');
+  };
+
+  const handleSyncAgreementWallet = async (agreementId: number) => {
+    const ag = agreements.find((a) => a.id === agreementId);
+    const p = ag ? payees.find((x) => x.handle.toLowerCase() === ag.payeeHandle.toLowerCase()) : undefined;
+    if (!ag || !p) return;
+    if (!p.active) {
+      notify(`${ag.payeeHandle} is currently revoked. Reactivate or rotate first.`, 'err');
+      return;
+    }
+
+    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+      try {
+        const walletClient = getWalletClient();
+        const hash = await walletClient.writeContract({
+          address: PAYSTREAM_ADDRESS,
+          abi: payStreamAbi,
+          functionName: 'syncAgreementPayeeWallet',
+          args: [BigInt(agreementId)],
+          gasPrice: LEGACY_GAS_PRICE,
+        });
+        addLog(
+          'PayeeWalletSynced (On-Chain)',
+          `Escrow #${agreementId} synced to ${shortAddr(p.wallet)}`,
+          'ok',
+          'onchain',
+          hash
+        );
+        try {
+          await publicClient.waitForTransactionReceipt({ hash });
+        } catch {
+          // sync best-effort
+        }
+        await syncFromChain();
+        notify(`Synced Escrow #${agreementId} payee to ${shortAddr(p.wallet)}.`, 'ok');
+        return;
+      } catch (err) {
+        const msg = parseViemError(err);
+        addLog('Wallet Sync Reverted', msg, 'blocked', 'onchain');
+        notify(msg, 'err');
+        return;
+      }
+    }
+
+    setAgreements((prev) =>
+      prev.map((a) => (a.id === agreementId ? { ...a, payee: p.wallet } : a))
+    );
+    addLog(
+      'PayeeWalletSynced',
+      `Escrow #${agreementId} (${ag.payeeHandle}) synced to rotated wallet ${shortAddr(p.wallet)}.`,
+      'ok',
+      'sandbox'
+    );
+    notify(`Synced Escrow #${agreementId} payee to ${shortAddr(p.wallet)}.`, 'ok');
+  };
+
+  const handleSyncStreamWallet = async (streamId: number) => {
+    const st = streams.find((s) => s.id === streamId);
+    const p = st ? payees.find((x) => x.handle.toLowerCase() === st.payeeHandle.toLowerCase()) : undefined;
+    if (!st || !p) return;
+    if (!p.active) {
+      notify(`${st.payeeHandle} is currently revoked. Reactivate or rotate first.`, 'err');
+      return;
+    }
+
+    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+      try {
+        const walletClient = getWalletClient();
+        const hash = await walletClient.writeContract({
+          address: PAYSTREAM_ADDRESS,
+          abi: payStreamAbi,
+          functionName: 'syncStreamPayeeWallet',
+          args: [BigInt(streamId)],
+          gasPrice: LEGACY_GAS_PRICE,
+        });
+        addLog(
+          'PayeeWalletSynced (On-Chain)',
+          `Stream #${streamId} synced to ${shortAddr(p.wallet)}`,
+          'ok',
+          'onchain',
+          hash
+        );
+        try {
+          await publicClient.waitForTransactionReceipt({ hash });
+        } catch {
+          // sync best-effort
+        }
+        await syncFromChain();
+        notify(`Synced Stream #${streamId} payee to ${shortAddr(p.wallet)}.`, 'ok');
+        return;
+      } catch (err) {
+        const msg = parseViemError(err);
+        addLog('Wallet Sync Reverted', msg, 'blocked', 'onchain');
+        notify(msg, 'err');
+        return;
+      }
+    }
+
+    setStreams((prev) =>
+      prev.map((s) => (s.id === streamId ? { ...s, payee: p.wallet } : s))
+    );
+    addLog(
+      'PayeeWalletSynced',
+      `Stream #${streamId} (${st.payeeHandle}) synced to rotated wallet ${shortAddr(p.wallet)}.`,
+      'ok',
+      'sandbox'
+    );
+    notify(`Synced Stream #${streamId} payee to ${shortAddr(p.wallet)}.`, 'ok');
+  };
+
+  const handleExportCsv = () => {
+    exportTreasuryCsv(agreements, streams, logs);
+    const txCount = logs.filter((l) => Boolean(l.txHash)).length;
+    addLog(
+      'Ledger Exported (CSV)',
+      `Exported ${agreements.length} escrows, ${streams.length} streams, and ${txCount} on-chain events`,
+      'ok',
+      'onchain'
+    );
+    notify('Exported QDay Aevum accounting ledger CSV.', 'ok');
   };
 
   const handleCreateAgreement = async (input: {
@@ -1205,12 +1453,32 @@ export default function App() {
       });
       setAuditResult(res);
       addLog(
-        res.injectionDetected ? 'L1 Firewall: Injection Blocked' : '4-Layer AI Audit Completed',
-        `${ms.title} (${ms.amount.toFixed(2)} tUSD8): ${res.recommendedAction}`,
+        res.executedTx
+          ? 'MilestoneReleased (Autonomous AI Agent)'
+          : res.injectionDetected
+            ? 'L1 Firewall: Injection Blocked'
+            : '4-Layer AI Audit Completed',
+        res.executedTx
+          ? `${ms.title} (${ms.amount.toFixed(2)} tUSD8) settled autonomously on QDay Aevum`
+          : `${ms.title} (${ms.amount.toFixed(2)} tUSD8): ${res.recommendedAction}`,
         res.injectionDetected ? 'blocked' : 'ok',
-        'firewall',
+        res.executedTx ? 'onchain' : 'firewall',
         res.executedTx?.hash
       );
+      if (res.executedTx) {
+        notify(
+          `AI Agent settled ${ms.amount.toFixed(2)} tUSD8 on QDay Aevum (${res.executedTx.hash.slice(0, 10)}...).`,
+          'ok'
+        );
+        await syncFromChain();
+      } else if (input.executeOnChain) {
+        notify(
+          res.onChainSimulation?.revertReason
+            ? `AI Agent could not auto-release: ${res.onChainSimulation.revertReason}`
+            : `Audit verdict: ${res.recommendedAction}. Autonomous release not executed.`,
+          res.injectionDetected ? 'err' : 'info'
+        );
+      }
       markTourStep(3);
     } finally {
       setAuditing(false);
@@ -1652,7 +1920,7 @@ export default function App() {
     badge?: number;
     icon: typeof IconLedger;
   }[] = [
-    { id: 'overview', label: 'Treasury', icon: IconLedger },
+    { id: 'overview', label: workspaceRole === 'contractor' ? 'My Desk' : 'Treasury', icon: IconLedger },
     { id: 'cop', label: 'Payees', badge: payees.length, icon: IconIdentity },
     { id: 'escrow', label: 'Escrow', badge: agreements.length, icon: IconLock },
     { id: 'auditor', label: 'AI Audit', icon: IconAudit },
@@ -1671,8 +1939,44 @@ export default function App() {
           <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">AevumPay</span>
         </div>
 
+        {/* Workspace Role Switcher (Employer | Contractor) */}
+        <div className="px-3 pb-2">
+          <div
+            className="grid grid-cols-2 rounded-[7px] bg-[#ECEEF3] p-0.5 text-[12px]"
+            role="tablist"
+            aria-label="Workspace view"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceRole === 'employer'}
+              onClick={() => switchWorkspaceRole('employer')}
+              className={`h-7 rounded-[5px] font-medium transition-colors ${
+                workspaceRole === 'employer'
+                  ? 'bg-panel text-ink'
+                  : 'text-secondary hover:text-ink'
+              }`}
+            >
+              Employer
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceRole === 'contractor'}
+              onClick={() => switchWorkspaceRole('contractor')}
+              className={`h-7 rounded-[5px] font-medium transition-colors ${
+                workspaceRole === 'contractor'
+                  ? 'bg-panel text-ink'
+                  : 'text-secondary hover:text-ink'
+              }`}
+            >
+              Contractor
+            </button>
+          </div>
+        </div>
+
         {/* Navigation Links */}
-        <nav className="flex-1 space-y-0.5 px-3 pt-2" aria-label="Workspace navigation">
+        <nav className="flex-1 space-y-0.5 px-3 pt-1" aria-label="Workspace navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -1801,22 +2105,44 @@ export default function App() {
           </div>
 
           {/* Mobile / Tablet Single-Line Nav */}
-          <div className="flex items-center gap-1 overflow-x-auto border-t border-hairline bg-sidebar px-5 py-1.5 lg:hidden">
-            {navItems.map((item) => {
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigateTab(item.id)}
-                  className={`shrink-0 rounded-[6px] px-2.5 py-1 text-[12px] font-medium ${
-                    active ? 'bg-[#E6E8EE] text-ink' : 'text-secondary hover:text-ink'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
+          <div className="flex items-center justify-between gap-2 overflow-x-auto border-t border-hairline bg-sidebar px-5 py-1.5 lg:hidden">
+            <div className="flex items-center gap-1">
+              {navItems.map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateTab(item.id)}
+                    className={`shrink-0 rounded-[6px] px-2.5 py-1 text-[12px] font-medium ${
+                      active ? 'bg-[#E6E8EE] text-ink' : 'text-secondary hover:text-ink'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex shrink-0 items-center rounded-[6px] bg-[#E6E8EE] p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => switchWorkspaceRole('employer')}
+                className={`rounded-[4px] px-2 py-0.5 font-medium ${
+                  workspaceRole === 'employer' ? 'bg-panel text-ink' : 'text-secondary'
+                }`}
+              >
+                Employer
+              </button>
+              <button
+                type="button"
+                onClick={() => switchWorkspaceRole('contractor')}
+                className={`rounded-[4px] px-2 py-0.5 font-medium ${
+                  workspaceRole === 'contractor' ? 'bg-panel text-ink' : 'text-secondary'
+                }`}
+              >
+                Contractor
+              </button>
+            </div>
           </div>
         </header>
 
@@ -1846,6 +2172,7 @@ export default function App() {
 
           {tab === 'overview' && (
             <OverviewTab
+              workspaceRole={workspaceRole}
               payees={payees}
               agreements={agreements}
               streams={streams}
@@ -1855,6 +2182,10 @@ export default function App() {
               loading={initialLoading}
               onNavigate={navigateTab}
               onOpenActivity={() => setActivityOpen(true)}
+              onExportCsv={handleExportCsv}
+              onOpenReceipt={setActiveReceipt}
+              onSubmitDeliverable={handleSubmitDeliverable}
+              onClaimStream={handleClaimStream}
             />
           )}
 
@@ -1868,6 +2199,7 @@ export default function App() {
               searchQuery={searchQuery}
               onRegisterPayee={handleRegisterPayee}
               onRevokeToggle={handleRevokeToggle}
+              onRotateWallet={handleRotateWallet}
               onAttestPayee={handleAttestPayee}
               onCopCheckLogged={handleCopCheckLogged}
             />
@@ -1882,12 +2214,15 @@ export default function App() {
               searchQuery={searchQuery}
               globalKillSwitchCount={globalKillSwitchCount}
               onCreateAgreement={handleCreateAgreement}
+              onSubmitDeliverable={handleSubmitDeliverable}
               onReleaseMilestone={handleReleaseMilestone}
               onUpdateGuard={handleUpdateGuard}
               onRevokeAgent={handleRevokeAgent}
               onRevokeAllAgents={handleRevokeAllAgents}
+              onSyncAgreementWallet={handleSyncAgreementWallet}
               onCancelAgreement={handleCancelAgreement}
               onSignEip3009Preview={handleSignEip3009Preview}
+              onOpenReceipt={setActiveReceipt}
             />
           )}
 
@@ -1896,6 +2231,7 @@ export default function App() {
               agreements={agreements}
               auditResult={auditResult}
               auditing={auditing}
+              aiAgentAvailable={Boolean(health?.aiAgentConfigured)}
               onRunAudit={handleRunAudit}
               onReleaseMilestone={handleReleaseMilestone}
             />
@@ -1912,6 +2248,8 @@ export default function App() {
               onClaimStream={handleClaimStream}
               onCancelStream={handleCancelStream}
               onClaimFrozenPayout={handleClaimFrozenPayout}
+              onSyncStreamWallet={handleSyncStreamWallet}
+              onOpenReceipt={setActiveReceipt}
             />
           )}
         </main>
@@ -1943,12 +2281,20 @@ export default function App() {
           <div className="flex h-full w-full max-w-md flex-col border-l border-hairline bg-panel">
             <div className="flex h-14 items-center justify-between border-b border-hairline px-5">
               <h2 className="text-[14px] font-semibold text-ink">Activity</h2>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="m-btn-secondary !h-8 !px-2.5 text-[12px]"
+                >
+                  <IconDownload className="h-3.5 w-3.5" />
+                  Export CSV
+                </button>
                 <a
                   href={EXPLORER_BASE}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[12px] font-medium text-secondary hover:text-ink"
+                  className="inline-flex items-center gap-1 px-1.5 text-[12px] font-medium text-secondary hover:text-ink"
                 >
                   Explorer
                   <IconExternal className="h-3 w-3" />
@@ -2002,6 +2348,7 @@ export default function App() {
       )}
 
       <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />
+      <ReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
     </div>
   );
 }

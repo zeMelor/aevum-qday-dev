@@ -88,6 +88,7 @@ export const payStreamAbi = parseAbi([
   'function claimStream(uint256 streamId)',
   'function cancelStream(uint256 streamId)',
   'function claimFrozenStreamPayout(uint256 streamId)',
+  'function syncStreamPayeeWallet(uint256 streamId)',
   'function frozenStreamPayouts(uint256 streamId) view returns (uint256)',
   'function isAgentActive(uint256 agreementId) view returns (bool active, string reason)',
   'function getAgreementMilestones(uint256 agreementId) view returns ((string title, uint256 amount, string deliverableUri, bytes32 auditReportHash, uint8 status, uint64 releasedAt)[])',

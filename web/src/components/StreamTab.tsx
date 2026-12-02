@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { Address } from 'viem';
-import { shortAddr } from '../lib/aevum';
-import { IconPlus } from './Icons';
+import { PAYSTREAM_ADDRESS, shortAddr } from '../lib/aevum';
+import { IconPlus, IconReceipt, IconRotate } from './Icons';
 import { VestingChart } from './Charts';
-import type { PayeeEntry, StreamItem } from '../types';
+import type { PayeeEntry, ReceiptData, StreamItem } from '../types';
+
+interface BatchRow {
+  id: string;
+  handle: string;
+  wallet: string;
+  amount: number;
+}
 
 interface StreamTabProps {
   streams: StreamItem[];
@@ -26,6 +33,8 @@ interface StreamTabProps {
   onClaimStream: (streamId: number, claimableAmount: number) => Promise<void>;
   onCancelStream: (streamId: number, accruedAmount: number) => Promise<void>;
   onClaimFrozenPayout: (streamId: number) => Promise<void>;
+  onSyncStreamWallet: (streamId: number) => Promise<void>;
+  onOpenReceipt: (receipt: ReceiptData) => void;
 }
 
 function initials(handle: string): string {
@@ -45,6 +54,8 @@ export function StreamTab({
   onClaimStream,
   onCancelStream,
   onClaimFrozenPayout,
+  onSyncStreamWallet,
+  onOpenReceipt,
 }: StreamTabProps) {
   const defaultHandle =
     payees.find((p) => p.handle.toLowerCase() === '@alice.dev')?.handle ??
@@ -62,7 +73,21 @@ export function StreamTab({
   const [cliffPct, setCliffPct] = useState(20);
   const [gasless, setGasless] = useState(true);
 
-  const [batchSpoofInjected, setBatchSpoofInjected] = useState(false);
+  // Dynamic Batch Pay + CSV import state
+  const makeDefaultBatchRows = (): BatchRow[] => {
+    const preferred = payees.filter((p) => p.handle === '@alice.dev' || p.handle === '@bob.audit');
+    const source = preferred.length >= 2 ? preferred : payees.slice(0, 2);
+    return source.map((p, i) => ({
+      id: `row-${i}-${p.handle}`,
+      handle: p.handle,
+      wallet: p.wallet,
+      amount: i === 0 ? 1.5 : 1.0,
+    }));
+  };
+  const [batchRows, setBatchRows] = useState<BatchRow[]>(makeDefaultBatchRows);
+  const [batchCliffPct, setBatchCliffPct] = useState(10);
+  const [showCsvPaste, setShowCsvPaste] = useState(false);
+  const [csvText, setCsvText] = useState('@alice.dev, 0.80\n@bob.audit, 0.50');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -112,24 +137,71 @@ export function StreamTab({
     }
   };
 
-  const batchCandidates = payees
-    .filter((p) => p.handle === '@alice.dev' || p.handle === '@bob.audit')
-    .slice(0, 2);
-  const effectiveBatchPayees = batchCandidates.length >= 2 ? batchCandidates : payees.slice(0, 2);
+  const checkRowCop = (row: BatchRow): 'VERIFIED' | 'MISMATCH' | 'REVOKED' | 'UNREGISTERED' => {
+    const found = payees.find((p) => p.handle.toLowerCase() === row.handle.trim().toLowerCase());
+    if (!found) return 'UNREGISTERED';
+    if (!found.active) return 'REVOKED';
+    if (found.wallet.toLowerCase() !== row.wallet.trim().toLowerCase()) return 'MISMATCH';
+    return 'VERIFIED';
+  };
+
+  const applyCsvImport = () => {
+    const lines = csvText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const parsed: BatchRow[] = [];
+    lines.forEach((line, idx) => {
+      const parts = line.split(/[,\t;]+/).map((s) => s.trim());
+      if (parts.length < 2) return;
+      const rawHandle = parts[0].startsWith('@') ? parts[0] : `@${parts[0]}`;
+      const match = payees.find((p) => p.handle.toLowerCase() === rawHandle.toLowerCase());
+      const hasWallet = parts.length >= 3 && /^0x[a-fA-F0-9]{40}$/.test(parts[1]);
+      const wallet = hasWallet
+        ? parts[1]
+        : (match?.wallet ?? '0x0000000000000000000000000000000000000000');
+      const amount = parseFloat(hasWallet ? parts[2] : parts[1]) || 0;
+      if (amount > 0) {
+        parsed.push({
+          id: `csv-${Date.now()}-${idx}`,
+          handle: match?.handle ?? rawHandle,
+          wallet,
+          amount,
+        });
+      }
+    });
+    if (parsed.length > 0) {
+      setBatchRows(parsed);
+      setShowCsvPaste(false);
+    }
+  };
+
+  const injectSpoofInBatch = () => {
+    setBatchRows((prev) => {
+      if (prev.length === 0) return prev;
+      const idx = prev.length > 1 ? 1 : 0;
+      return prev.map((r, i) =>
+        i === idx ? { ...r, wallet: '0xDEAD00000000000000000000000000000000BEEF' } : r
+      );
+    });
+  };
+
+  const batchTotal = batchRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  const batchHasInvalid = batchRows.some((r) => checkRowCop(r) !== 'VERIFIED');
 
   const handleBatchCreate = async () => {
     setBusy(true);
     try {
-      const recipients = effectiveBatchPayees.map((p, idx) => ({
-        handle: p.handle,
-        wallet:
-          batchSpoofInjected && idx === 1
-            ? ('0xDEAD00000000000000000000000000000000BEEF' as Address)
-            : p.wallet,
-        amount: idx === 0 ? 1.5 : 1.0,
-      }));
-      await onCreateBatchStreams({ recipients, durationSec: 600, cliffPct: 10 });
-      if (!batchSpoofInjected) setMode('none');
+      await onCreateBatchStreams({
+        recipients: batchRows.map((r) => ({
+          handle: r.handle,
+          wallet: r.wallet as Address,
+          amount: r.amount,
+        })),
+        durationSec: 600,
+        cliffPct: batchCliffPct,
+      });
+      if (!batchHasInvalid) setMode('none');
     } finally {
       setBusy(false);
     }
@@ -147,7 +219,6 @@ export function StreamTab({
 
   return (
     <div className="space-y-6">
-      {/* Calm Mercury Page Header + Compact Action Buttons */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-ink">Streams</h1>
         <div className="flex flex-wrap items-center gap-2">
@@ -160,7 +231,10 @@ export function StreamTab({
           </button>
           <button
             type="button"
-            onClick={() => setMode(mode === 'batch' ? 'none' : 'batch')}
+            onClick={() => {
+              if (mode !== 'batch') setBatchRows(makeDefaultBatchRows());
+              setMode(mode === 'batch' ? 'none' : 'batch');
+            }}
             className="m-btn-secondary"
           >
             Batch pay
@@ -273,61 +347,187 @@ export function StreamTab({
         </section>
       )}
 
-      {/* Batch Payroll Drawer */}
+      {/* Upgraded Dynamic Batch Payroll Editor + CSV Paste */}
       {mode === 'batch' && (
         <section className="m-card p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
             <h2 className="text-[14px] font-semibold text-ink">Atomic batch payroll</h2>
-            <button
-              type="button"
-              onClick={() => setBatchSpoofInjected((v) => !v)}
-              className={
-                batchSpoofInjected
-                  ? 'm-btn-danger !h-7 !px-2.5 !text-[12px]'
-                  : 'm-btn-secondary !h-7 !px-2.5 !text-[12px]'
-              }
-            >
-              {batchSpoofInjected ? 'Spoofed #2 active' : 'Inject spoofed address'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCsvPaste((v) => !v)}
+                className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+              >
+                {showCsvPaste ? 'Hide CSV' : 'Paste CSV'}
+              </button>
+              <button
+                type="button"
+                onClick={injectSpoofInBatch}
+                className="m-btn-danger !h-7 !px-2.5 !text-[12px]"
+              >
+                Test spoof revert
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fallback = payees[0];
+                  setBatchRows((prev) => [
+                    ...prev,
+                    {
+                      id: `row-${Date.now()}`,
+                      handle: fallback?.handle ?? '@alice.dev',
+                      wallet: fallback?.wallet ?? '0x0000000000000000000000000000000000000000',
+                      amount: 0.5,
+                    },
+                  ]);
+                }}
+                className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+              >
+                + Add row
+              </button>
+            </div>
           </div>
 
-          <div className="divide-y divide-[#F1F2F6] border-y border-[#F0F1F5] text-[13px]">
-            {effectiveBatchPayees.map((p, idx) => {
-              const spoofed = batchSpoofInjected && idx === 1;
+          {showCsvPaste && (
+            <div className="mb-4 rounded-[8px] border border-hairline bg-[#FAFAFC] p-3.5">
+              <div className="mb-1.5 flex items-center justify-between text-[12px]">
+                <span className="text-secondary">Format: handle, amount (or handle, wallet, amount)</span>
+                <button
+                  type="button"
+                  onClick={applyCsvImport}
+                  className="m-btn-primary !h-7 !px-2.5 !text-[12px]"
+                >
+                  Import rows
+                </button>
+              </div>
+              <textarea
+                rows={3}
+                value={csvText}
+                onChange={(e) => setCsvText(e.target.value)}
+                className="m-input font-mono text-[12px]"
+              />
+            </div>
+          )}
+
+          <div className="space-y-2 border-y border-[#F0F1F5] py-3.5">
+            {batchRows.map((row) => {
+              const status = checkRowCop(row);
               return (
                 <div
-                  key={p.handle}
-                  className={`flex items-center justify-between py-3 ${
-                    spoofed ? 'text-danger' : 'text-ink'
-                  }`}
+                  key={row.id}
+                  className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[150px_1fr_96px_136px]"
                 >
-                  <div className="flex items-center gap-3 font-mono">
-                    <span className="font-sans font-medium">{p.handle}</span>
-                    <span className="text-[12px] text-muted">
-                      {spoofed ? '0xDEAD...BEEF (spoofed)' : shortAddr(p.wallet)}
-                    </span>
+                  <div>
+                    <select
+                      value={row.handle}
+                      onChange={(e) => {
+                        const h = e.target.value;
+                        const found = payees.find((p) => p.handle === h);
+                        setBatchRows((prev) =>
+                          prev.map((x) =>
+                            x.id === row.id
+                              ? { ...x, handle: h, wallet: found?.wallet ?? x.wallet }
+                              : x
+                          )
+                        );
+                      }}
+                      className="m-input !h-8 !py-0 font-mono text-[12px]"
+                    >
+                      {payees.map((p) => (
+                        <option key={p.handle} value={p.handle}>
+                          {p.handle}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <span className="font-mono">{idx === 0 ? '1.50' : '1.00'} tUSD8</span>
+                  <div>
+                    <input
+                      value={row.wallet}
+                      onChange={(e) =>
+                        setBatchRows((prev) =>
+                          prev.map((x) => (x.id === row.id ? { ...x, wallet: e.target.value } : x))
+                        )
+                      }
+                      className="m-input !h-8 font-mono text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.05"
+                      value={row.amount}
+                      onChange={(e) =>
+                        setBatchRows((prev) =>
+                          prev.map((x) =>
+                            x.id === row.id
+                              ? { ...x, amount: parseFloat(e.target.value) || 0 }
+                              : x
+                          )
+                        )
+                      }
+                      className="m-input !h-8 font-mono text-[12px]"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px]">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          status === 'VERIFIED' ? 'bg-ok' : 'bg-danger'
+                        }`}
+                      />
+                      <span className={status === 'VERIFIED' ? 'text-secondary' : 'text-danger'}>
+                        {status === 'VERIFIED' ? 'CoP ok' : status.toLowerCase()}
+                      </span>
+                    </span>
+                    {batchRows.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setBatchRows((prev) => prev.filter((x) => x.id !== row.id))}
+                        className="text-[12px] text-muted hover:text-ink"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
 
-          <div className="mt-4 flex items-center justify-between">
-            <span className="font-mono text-[12px] text-muted">2.50 tUSD8 · 1 atomic tx</span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-4 text-[12px]">
+              <span className="font-mono text-ink">
+                Total <strong>{batchTotal.toFixed(2)} tUSD8</strong> ({batchRows.length} streams)
+              </span>
+              <label className="inline-flex items-center gap-1.5 text-muted">
+                <span>Cliff</span>
+                <select
+                  value={batchCliffPct}
+                  onChange={(e) => setBatchCliffPct(Number(e.target.value))}
+                  className="rounded border border-hairlineStrong bg-panel px-1.5 py-0.5 font-mono text-[11px] text-ink"
+                >
+                  <option value={0}>0%</option>
+                  <option value={10}>10%</option>
+                  <option value={25}>25%</option>
+                </select>
+              </label>
+            </div>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || batchRows.length === 0 || batchTotal <= 0}
               onClick={handleBatchCreate}
-              className={batchSpoofInjected ? 'm-btn-danger' : 'm-btn-primary'}
+              className={batchHasInvalid ? 'm-btn-danger' : 'm-btn-primary'}
             >
-              {batchSpoofInjected ? 'Execute (expect revert)' : 'Execute batch'}
+              {batchHasInvalid
+                ? 'Execute (expect atomic revert)'
+                : `Execute batch (${batchTotal.toFixed(2)} tUSD8)`}
             </button>
           </div>
         </section>
       )}
 
-      {/* Clean Compact Mercury Streams Table */}
+      {/* Streams Table */}
       <section className="m-card overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4">
           <h2 className="text-[14px] font-semibold text-ink">Active & settled streams</h2>
@@ -363,6 +563,10 @@ export function StreamTab({
                     (p) => p.handle.toLowerCase() === st.payeeHandle.toLowerCase()
                   );
                   const payeeRevoked = payeeProfile ? !payeeProfile.active : false;
+                  const walletOutOfSync =
+                    Boolean(payeeProfile) &&
+                    payeeProfile!.active &&
+                    payeeProfile!.wallet.toLowerCase() !== st.payee.toLowerCase();
                   const isSelected = selectedStream?.id === st.id;
 
                   return (
@@ -399,7 +603,7 @@ export function StreamTab({
                                 ? 'bg-[#B4B7C5]'
                                 : payeeRevoked
                                   ? 'bg-danger'
-                                  : !stats.pastCliff
+                                  : walletOutOfSync || !stats.pastCliff
                                     ? 'bg-warn'
                                     : 'bg-ok'
                             }`}
@@ -408,9 +612,11 @@ export function StreamTab({
                             ? 'Settled'
                             : payeeRevoked
                               ? 'Frozen'
-                              : !stats.pastCliff
-                                ? 'Cliff'
-                                : 'Streaming'}
+                              : walletOutOfSync
+                                ? 'Rotated'
+                                : !stats.pastCliff
+                                  ? 'Cliff'
+                                  : 'Streaming'}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono tabular-nums text-ink">
@@ -438,39 +644,69 @@ export function StreamTab({
                         className="whitespace-nowrap px-6 py-3.5 text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        {!st.cancelled ? (
-                          <div className="inline-flex items-center gap-2">
+                        <div className="inline-flex items-center gap-1.5">
+                          {walletOutOfSync && !st.cancelled && (
                             <button
                               type="button"
-                              disabled={stats.claimable <= 0}
-                              onClick={() => onClaimStream(st.id, stats.claimable)}
-                              className={
-                                payeeRevoked
-                                  ? 'm-btn-danger !h-7 !px-2.5 !text-[12px]'
-                                  : 'm-btn-primary !h-7 !px-2.5 !text-[12px]'
-                              }
+                              onClick={() => onSyncStreamWallet(st.id)}
+                              className="m-btn-primary !h-7 !px-2.5 !text-[12px]"
                             >
-                              {payeeRevoked ? 'Test freeze' : 'Withdraw'}
+                              <IconRotate className="h-3 w-3" />
+                              Sync
                             </button>
+                          )}
+                          {!st.cancelled ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={stats.claimable <= 0}
+                                onClick={() => onClaimStream(st.id, stats.claimable)}
+                                className={
+                                  payeeRevoked
+                                    ? 'm-btn-danger !h-7 !px-2.5 !text-[12px]'
+                                    : 'm-btn-primary !h-7 !px-2.5 !text-[12px]'
+                                }
+                              >
+                                {payeeRevoked ? 'Test freeze' : 'Withdraw'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onCancelStream(st.id, stats.claimable)}
+                                className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (st.frozenPayout ?? 0) > 0 ? (
                             <button
                               type="button"
-                              onClick={() => onCancelStream(st.id, stats.claimable)}
-                              className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+                              onClick={() => onClaimFrozenPayout(st.id)}
+                              className="m-btn-primary !h-7 !px-2.5 !text-[12px]"
                             >
-                              Cancel
+                              Recover {st.frozenPayout?.toFixed(4)}
                             </button>
-                          </div>
-                        ) : (st.frozenPayout ?? 0) > 0 ? (
+                          ) : null}
                           <button
                             type="button"
-                            onClick={() => onClaimFrozenPayout(st.id)}
-                            className="m-btn-primary !h-7 !px-2.5 !text-[12px]"
+                            title="Settlement receipt"
+                            onClick={() =>
+                              onOpenReceipt({
+                                id: `RCPT-STR-${st.id}`,
+                                kind: 'Payroll Stream',
+                                payeeHandle: st.payeeHandle,
+                                payeeWallet: st.payee,
+                                legalEntityHash: payeeProfile?.legalHash,
+                                amount: `${st.totalAmount.toFixed(2)} tUSD8`,
+                                status: st.cancelled ? 'Settled' : 'Streaming Live',
+                                timestamp: new Date(st.startTime * 1000).toISOString(),
+                                contractAddress: PAYSTREAM_ADDRESS,
+                              })
+                            }
+                            className="m-btn-secondary !h-7 !w-7 !p-0"
                           >
-                            Recover {st.frozenPayout?.toFixed(4)}
+                            <IconReceipt className="h-3.5 w-3.5" />
                           </button>
-                        ) : (
-                          <span className="text-[12px] text-muted">Closed</span>
-                        )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -481,7 +717,7 @@ export function StreamTab({
         )}
       </section>
 
-      {/* Full-Width Interactive Vesting Schedule Chart */}
+      {/* Interactive Vesting Schedule Chart */}
       {selectedStream && selectedStats && (
         <section className="m-card p-6">
           <div className="flex flex-wrap items-start justify-between gap-4 pb-5">
@@ -502,7 +738,8 @@ export function StreamTab({
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-muted">Settled</span>
                   <span className="font-mono font-medium text-ink tabular-nums">
-                    {selectedStream.claimedAmount.toFixed(4)} / {selectedStream.totalAmount.toFixed(2)} tUSD8
+                    {selectedStream.claimedAmount.toFixed(4)} /{' '}
+                    {selectedStream.totalAmount.toFixed(2)} tUSD8
                   </span>
                 </div>
                 <div className="flex items-baseline gap-1.5">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { keccak256, stringToBytes, type Address } from 'viem';
 import { normalizeHandleClient, shortAddr } from '../lib/aevum';
-import { IconAlert, IconPlus, IconShield } from './Icons';
+import { IconAlert, IconClose, IconPlus, IconRotate, IconShield } from './Icons';
 import type { CopStatus, PayeeEntry } from '../types';
 
 interface CopTabProps {
@@ -19,6 +19,7 @@ interface CopTabProps {
     gasless: boolean;
   }) => Promise<void>;
   onRevokeToggle: (handle: string, currentlyActive: boolean) => Promise<void>;
+  onRotateWallet: (handle: string, newWallet: Address) => Promise<void>;
   onAttestPayee: (handle: string) => Promise<void>;
   onCopCheckLogged: (status: CopStatus, handle: string, wallet: string) => void;
 }
@@ -39,6 +40,7 @@ export function CopTab({
   searchQuery,
   onRegisterPayee,
   onRevokeToggle,
+  onRotateWallet,
   onAttestPayee,
   onCopCheckLogged,
 }: CopTabProps) {
@@ -69,6 +71,11 @@ export function CopTab({
   const [newLegalName, setNewLegalName] = useState('Carol AI Labs LLC');
   const [gaslessOnboard, setGaslessOnboard] = useState(true);
   const [busy, setBusy] = useState(false);
+
+  // Rotate wallet modal state
+  const [rotateTarget, setRotateTarget] = useState<string | null>(null);
+  const [rotateNewAddr, setRotateNewAddr] = useState('0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc');
+  const [rotating, setRotating] = useState(false);
 
   const norm = normalizeHandleClient(checkHandle);
   const expectedLegalHash = checkLegalName.trim()
@@ -415,6 +422,14 @@ export function CopTab({
                         )}
                         <button
                           type="button"
+                          onClick={() => setRotateTarget(p.handle)}
+                          className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+                        >
+                          <IconRotate className="h-3 w-3" />
+                          Rotate
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => onRevokeToggle(p.handle, p.active)}
                           className={
                             p.active
@@ -433,6 +448,70 @@ export function CopTab({
           </div>
         )}
       </section>
+
+      {/* Rotate Wallet Recovery Modal */}
+      {rotateTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#14151A]/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Rotate payee wallet"
+        >
+          <div className="m-card w-full max-w-md p-6">
+            <div className="flex items-center justify-between pb-4">
+              <h3 className="text-[15px] font-semibold text-ink">
+                Rotate wallet · {rotateTarget}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRotateTarget(null)}
+                className="m-btn-secondary !h-7 !w-7 !p-0"
+              >
+                <IconClose className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <p className="text-[12px] leading-relaxed text-secondary">
+              Rebinds <span className="font-mono text-ink">{rotateTarget}</span> to a new safe
+              wallet in PayeeRegistry and reactivates the handle. Active escrows and streams can
+              then sync to the new address.
+            </p>
+            <div className="mt-4">
+              <label className="mb-1 block text-[12px] text-secondary">New wallet address</label>
+              <input
+                value={rotateNewAddr}
+                onChange={(e) => setRotateNewAddr(e.target.value)}
+                placeholder="0x..."
+                className="m-input font-mono text-[12px]"
+              />
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-2 border-t border-[#F0F1F5] pt-4">
+              <button
+                type="button"
+                onClick={() => setRotateTarget(null)}
+                className="m-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={rotating || !/^0x[a-fA-F0-9]{40}$/.test(rotateNewAddr.trim())}
+                onClick={async () => {
+                  setRotating(true);
+                  try {
+                    await onRotateWallet(rotateTarget, rotateNewAddr.trim() as Address);
+                    setRotateTarget(null);
+                  } finally {
+                    setRotating(false);
+                  }
+                }}
+                className="m-btn-primary"
+              >
+                {rotating ? 'Rotating...' : 'Confirm rotation'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

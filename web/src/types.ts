@@ -2,6 +2,23 @@ import type { Address } from 'viem';
 import type { ServerAuditResponse } from './lib/aiAuditor';
 
 export type Tab = 'overview' | 'cop' | 'escrow' | 'auditor' | 'stream';
+export type WorkspaceRole = 'employer' | 'contractor';
+
+export interface ReceiptData {
+  id: string;
+  kind: 'Escrow Milestone' | 'Payroll Stream' | 'Escrow Agreement';
+  payeeHandle: string;
+  payeeWallet: string;
+  legalEntityHash?: string;
+  amount: string;
+  status: string;
+  timestamp: string;
+  deliverableUri?: string;
+  auditReportHash?: string;
+  contractAddress: string;
+  txHash?: string;
+  notes?: string;
+}
 
 export type CopStatus = 'MATCH' | 'WALLET_MISMATCH' | 'NAME_MISMATCH' | 'REVOKED' | 'UNREGISTERED' | 'INVALID_HOMOGLYPH';
 

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   addrLink,
   PAYEE_REGISTRY_ADDRESS,
@@ -5,18 +6,21 @@ import {
   shortAddr,
   txLink,
 } from '../lib/aevum';
-import { IconExternal, IconPlus } from './Icons';
+import { IconDownload, IconExternal, IconPlus, IconReceipt, IconRotate } from './Icons';
 import { TreasuryChart } from './Charts';
 import type {
   AgreementItem,
   AuditLogEntry,
   PayeeEntry,
+  ReceiptData,
   ServerHealth,
   StreamItem,
   Tab,
+  WorkspaceRole,
 } from '../types';
 
 interface OverviewTabProps {
+  workspaceRole: WorkspaceRole;
   payees: PayeeEntry[];
   agreements: AgreementItem[];
   streams: StreamItem[];
@@ -26,6 +30,10 @@ interface OverviewTabProps {
   loading: boolean;
   onNavigate: (tab: Tab) => void;
   onOpenActivity: () => void;
+  onExportCsv: () => void;
+  onOpenReceipt: (receipt: ReceiptData) => void;
+  onSubmitDeliverable: (agreementId: number, milestoneIdx: number, uri: string) => Promise<void>;
+  onClaimStream: (streamId: number, claimableAmount: number) => Promise<void>;
 }
 
 function initialsFromHandle(handle: string): string {
@@ -36,6 +44,7 @@ function initialsFromHandle(handle: string): string {
 }
 
 export function OverviewTab({
+  workspaceRole,
   payees,
   agreements,
   streams,
@@ -45,7 +54,15 @@ export function OverviewTab({
   loading,
   onNavigate,
   onOpenActivity,
+  onExportCsv,
+  onOpenReceipt,
+  onSubmitDeliverable,
+  onClaimStream,
 }: OverviewTabProps) {
+  const [selectedContractor, setSelectedContractor] = useState('@alice.dev');
+  const [prDraft, setPrDraft] = useState<Record<string, string>>({});
+  const [openSubmitKey, setOpenSubmitKey] = useState<string | null>(null);
+
   const lockedEscrow = agreements.reduce(
     (acc, ag) => acc + (ag.cancelled ? 0 : Math.max(0, ag.totalFunded - ag.totalReleased)),
     0
@@ -57,6 +74,282 @@ export function OverviewTab({
   const totalTvl = lockedEscrow + lockedStreams;
   const [wholePart, fracPart] = totalTvl.toFixed(2).split('.');
 
+  // ==================== CONTRACTOR WORKSPACE VIEW ====================
+  if (workspaceRole === 'contractor') {
+    const activeProfile =
+      payees.find((p) => p.handle.toLowerCase() === selectedContractor.toLowerCase()) ?? payees[0];
+    const myHandle = activeProfile?.handle ?? '@alice.dev';
+    const myAgreements = agreements.filter(
+      (a) => a.payeeHandle.toLowerCase() === myHandle.toLowerCase()
+    );
+    const myStreams = streams.filter((s) => s.payeeHandle.toLowerCase() === myHandle.toLowerCase());
+    const pendingEscrow = myAgreements.reduce(
+      (sum, a) => sum + (a.cancelled ? 0 : Math.max(0, a.totalFunded - a.totalReleased)),
+      0
+    );
+    const totalStreaming = myStreams.reduce(
+      (sum, s) => sum + (s.cancelled ? 0 : Math.max(0, s.totalAmount - s.claimedAmount)),
+      0
+    );
+    const [cWhole, cFrac] = (pendingEscrow + totalStreaming).toFixed(2).split('.');
+    const nowSec = Math.floor(Date.now() / 1000);
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-ink">
+              Contractor desk
+            </h1>
+            <select
+              value={myHandle}
+              onChange={(e) => setSelectedContractor(e.target.value)}
+              className="m-input !h-8 !w-auto !py-0 font-mono text-[12px]"
+            >
+              {payees.map((p) => (
+                <option key={p.handle} value={p.handle}>
+                  {p.handle}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={onExportCsv} className="m-btn-secondary">
+              <IconDownload className="h-3.5 w-3.5" />
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        {/* 2-Column Contractor Balance + CoP Identity */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <section className="m-card p-6 lg:col-span-7">
+            <span className="text-[13px] font-medium text-secondary">Incoming balance</span>
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <div className="text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink tabular-nums">
+                {cWhole}
+                <span className="align-top text-[18px] font-medium text-secondary">.{cFrac}</span>
+              </div>
+              <span className="font-mono text-[13px] text-muted">tUSD8</span>
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 text-[12px]">
+              <span className="font-mono text-ok">+{totalStreaming.toFixed(2)} streaming</span>
+              <span className="font-mono text-muted">{pendingEscrow.toFixed(2)} in milestones</span>
+            </div>
+          </section>
+
+          <section className="m-card flex flex-col justify-between p-6 lg:col-span-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] font-medium text-secondary">CoP identity</span>
+                <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      activeProfile?.active ? 'bg-ok' : 'bg-danger'
+                    }`}
+                  />
+                  {activeProfile?.active ? 'Verified' : 'Revoked'}
+                </span>
+              </div>
+              <div className="mt-3 text-[15px] font-semibold text-ink">{myHandle}</div>
+              <div className="mt-0.5 font-mono text-[12px] text-muted">
+                {activeProfile ? shortAddr(activeProfile.wallet) : 'Unregistered'}
+              </div>
+            </div>
+            <div className="mt-4 flex items-center gap-2 border-t border-[#F1F2F6] pt-3.5">
+              <button
+                type="button"
+                onClick={() => onNavigate('cop')}
+                className="m-btn-secondary !h-8 !text-[12px]"
+              >
+                <IconRotate className="h-3.5 w-3.5" />
+                Rotate / Manage CoP
+              </button>
+            </div>
+          </section>
+        </div>
+
+        {/* Assigned Milestones with Direct Submit PR */}
+        <section className="m-card overflow-hidden">
+          <div className="flex items-center justify-between px-6 py-4">
+            <h2 className="text-[14px] font-semibold text-ink">Assigned milestones</h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('auditor')}
+              className="text-[13px] font-medium text-secondary hover:text-ink"
+            >
+              Open AI audit
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-[13px]">
+              <thead>
+                <tr className="border-y border-[#F0F1F5] text-[12px] font-normal text-muted">
+                  <th className="px-6 py-2.5 font-normal">Milestone</th>
+                  <th className="px-4 py-2.5 font-normal">Status</th>
+                  <th className="px-4 py-2.5 text-right font-normal">Amount</th>
+                  <th className="px-6 py-2.5 text-right font-normal">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F2F6]">
+                {myAgreements.flatMap((ag) =>
+                  ag.milestones.map((ms) => {
+                    const key = `${ag.id}-${ms.id}`;
+                    const draft =
+                      prDraft[key] ??
+                      ms.deliverableUri ??
+                      'https://github.com/qday-io/aevum-starter-kit';
+                    return (
+                      <tr key={key}>
+                        <td className="px-6 py-3.5">
+                          <div className="font-medium text-ink">
+                            {ms.title}{' '}
+                            <span className="font-mono text-[11px] font-normal text-muted">
+                              Escrow #{ag.id}
+                            </span>
+                          </div>
+                          {ms.deliverableUri && (
+                            <a
+                              href={ms.deliverableUri}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] text-muted hover:text-ink"
+                            >
+                              {ms.deliverableUri}
+                              <IconExternal className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                          {openSubmitKey === key && (
+                            <div className="mt-2.5 flex max-w-md items-center gap-2">
+                              <input
+                                value={draft}
+                                onChange={(e) =>
+                                  setPrDraft((prev) => ({ ...prev, [key]: e.target.value }))
+                                }
+                                placeholder="https://github.com/..."
+                                className="m-input !h-8 font-mono text-[12px]"
+                              />
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await onSubmitDeliverable(ag.id, ms.id, draft);
+                                  setOpenSubmitKey(null);
+                                }}
+                                className="m-btn-primary !h-8 shrink-0 !text-[12px]"
+                              >
+                                Submit
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-[12px] text-secondary">
+                          {ms.status}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono tabular-nums text-ink">
+                          {ms.amount.toFixed(2)} tUSD8
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-3.5 text-right">
+                          {!ag.cancelled && ms.status !== 'RELEASED' && ms.status !== 'CANCELLED' ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenSubmitKey(openSubmitKey === key ? null : key)
+                              }
+                              className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+                            >
+                              {ms.deliverableUri ? 'Update PR' : 'Submit PR'}
+                            </button>
+                          ) : ms.status === 'RELEASED' ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onOpenReceipt({
+                                  id: `RCPT-AG${ag.id}-M${ms.id + 1}`,
+                                  kind: 'Escrow Milestone',
+                                  payeeHandle: ag.payeeHandle,
+                                  payeeWallet: ag.payee,
+                                  legalEntityHash: activeProfile?.legalHash,
+                                  amount: `${ms.amount.toFixed(2)} tUSD8`,
+                                  status: 'Released',
+                                  timestamp: ms.releasedAt
+                                    ? new Date(ms.releasedAt * 1000).toISOString()
+                                    : new Date().toISOString(),
+                                  deliverableUri: ms.deliverableUri || undefined,
+                                  auditReportHash: ms.auditReportHash,
+                                  contractAddress: PAYSTREAM_ADDRESS,
+                                })
+                              }
+                              className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+                            >
+                              <IconReceipt className="h-3.5 w-3.5" />
+                              Receipt
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Incoming Streams */}
+        <section className="m-card overflow-hidden">
+          <div className="flex items-center justify-between px-6 py-4">
+            <h2 className="text-[14px] font-semibold text-ink">Incoming streams</h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('stream')}
+              className="text-[13px] font-medium text-secondary hover:text-ink"
+            >
+              Vesting schedule
+            </button>
+          </div>
+          <div className="divide-y divide-[#F1F2F6] border-t border-[#F0F1F5]">
+            {myStreams.map((st) => {
+              const dur = Math.max(1, st.endTime - st.startTime);
+              const elapsed = Math.max(0, Math.min(dur, nowSec - st.startTime));
+              const claimable = st.cancelled
+                ? 0
+                : Math.max(0, (st.totalAmount * elapsed) / dur - st.claimedAmount);
+              return (
+                <div
+                  key={st.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 text-[13px]"
+                >
+                  <div>
+                    <div className="font-medium text-ink">Stream #{st.id}</div>
+                    <div className="font-mono text-[11px] text-muted">
+                      {st.totalAmount.toFixed(2)} tUSD8 total · {st.claimedAmount.toFixed(4)} claimed
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-[13px] font-medium text-ok tabular-nums">
+                      {claimable.toFixed(6)} tUSD8
+                    </span>
+                    {!st.cancelled && (
+                      <button
+                        type="button"
+                        disabled={claimable <= 0}
+                        onClick={() => onClaimStream(st.id, claimable)}
+                        className="m-btn-primary !h-7 !px-3 !text-[12px]"
+                      >
+                        Withdraw
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // ==================== EMPLOYER TREASURY VIEW ====================
   return (
     <div className="space-y-6">
       {/* Mercury-Style Page Title + Compact 32px Monochrome Action Strip */}
@@ -72,41 +365,30 @@ export function OverviewTab({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate('escrow')}
-            className="m-btn-primary"
-          >
-            New escrow
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('stream')}
-            className="m-btn-secondary"
-          >
-            New stream
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('cop')}
-            className="m-btn-secondary"
-          >
-            Verify payee
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('auditor')}
-            className="m-btn-secondary"
-          >
-            AI audit
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => onNavigate('escrow')} className="m-btn-primary">
+              New escrow
+            </button>
+            <button type="button" onClick={() => onNavigate('stream')} className="m-btn-secondary">
+              New stream
+            </button>
+            <button type="button" onClick={() => onNavigate('cop')} className="m-btn-secondary">
+              Verify payee
+            </button>
+            <button type="button" onClick={() => onNavigate('auditor')} className="m-btn-secondary">
+              AI audit
+            </button>
+          </div>
+          <button type="button" onClick={onExportCsv} className="m-btn-secondary">
+            <IconDownload className="h-3.5 w-3.5" />
+            Export CSV
           </button>
         </div>
       </div>
 
-      {/* Top 2-Column Mercury Grid: Balance + Chart (Left) & Pools (Right) */}
+      {/* Top 2-Column Mercury Grid */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Balance & Monochrome SVG Area Trajectory */}
         <section className="m-card flex flex-col justify-between p-6 lg:col-span-7">
           <div>
             <div className="flex items-center justify-between">
@@ -134,23 +416,16 @@ export function OverviewTab({
                 </div>
 
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
-                  <span className="font-mono text-ok">
-                    +{lockedStreams.toFixed(2)} streaming
-                  </span>
-                  <span className="font-mono text-muted">
-                    {lockedEscrow.toFixed(2)} in escrow
-                  </span>
+                  <span className="font-mono text-ok">+{lockedStreams.toFixed(2)} streaming</span>
+                  <span className="font-mono text-muted">{lockedEscrow.toFixed(2)} in escrow</span>
                   {threatsBlocked > 0 && (
-                    <span className="font-mono text-danger">
-                      {threatsBlocked} blocked
-                    </span>
+                    <span className="font-mono text-danger">{threatsBlocked} blocked</span>
                   )}
                 </div>
               </>
             )}
           </div>
 
-          {/* Full-width interactive Mercury-grade Treasury Chart */}
           <div className="mt-5">
             {loading ? (
               <div className="skeleton-bar h-[196px] w-full" />
@@ -164,7 +439,6 @@ export function OverviewTab({
           </div>
         </section>
 
-        {/* Right: Mercury-Style Pools / Accounts List */}
         <section className="m-card flex flex-col justify-between p-6 lg:col-span-5">
           <div>
             <div className="flex items-center justify-between pb-3">
@@ -197,9 +471,7 @@ export function OverviewTab({
                 >
                   <div>
                     <div className="text-[13px] font-medium text-ink">Milestone Escrow</div>
-                    <div className="text-[12px] text-muted">
-                      {agreements.length} agreements · CoP guarded
-                    </div>
+                    <div className="text-[12px] text-muted">{agreements.length} agreements</div>
                   </div>
                   <div className="font-mono text-[13px] font-medium text-ink tabular-nums">
                     {lockedEscrow.toFixed(2)} tUSD8
@@ -213,9 +485,7 @@ export function OverviewTab({
                 >
                   <div>
                     <div className="text-[13px] font-medium text-ink">Payroll Streams</div>
-                    <div className="text-[12px] text-muted">
-                      {streams.length} streams · 0-gas claims
-                    </div>
+                    <div className="text-[12px] text-muted">{streams.length} streams</div>
                   </div>
                   <div className="font-mono text-[13px] font-medium text-ink tabular-nums">
                     {lockedStreams.toFixed(2)} tUSD8
@@ -274,7 +544,7 @@ export function OverviewTab({
         </section>
       </div>
 
-      {/* Mercury-Style 52px Open Positions Table (Zero Vertical Cell Lines) */}
+      {/* Positions Table */}
       <section className="m-card overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4">
           <h2 className="text-[14px] font-semibold text-ink">Positions</h2>
@@ -349,13 +619,7 @@ export function OverviewTab({
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-6 py-3.5 text-right font-mono tabular-nums">
-                      <span
-                        className={
-                          ag.cancelled
-                            ? 'text-muted line-through'
-                            : 'font-medium text-ink'
-                        }
-                      >
+                      <span className={ag.cancelled ? 'text-muted line-through' : 'font-medium text-ink'}>
                         {ag.totalFunded.toFixed(2)} tUSD8
                       </span>
                     </td>
@@ -400,11 +664,7 @@ export function OverviewTab({
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-6 py-3.5 text-right font-mono tabular-nums">
-                      <span
-                        className={
-                          st.cancelled ? 'text-muted' : 'font-medium text-ok'
-                        }
-                      >
+                      <span className={st.cancelled ? 'text-muted' : 'font-medium text-ok'}>
                         {st.totalAmount.toFixed(2)} tUSD8
                       </span>
                     </td>
@@ -416,7 +676,7 @@ export function OverviewTab({
         )}
       </section>
 
-      {/* Clean Minimal Recent On-Chain Transactions */}
+      {/* Recent Transactions */}
       <section className="m-card overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4">
           <h2 className="text-[14px] font-semibold text-ink">Recent transactions</h2>
@@ -436,13 +696,7 @@ export function OverviewTab({
               className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 text-[13px]"
             >
               <div className="min-w-0">
-                <span
-                  className={
-                    entry.status === 'blocked'
-                      ? 'font-medium text-danger'
-                      : 'font-medium text-ink'
-                  }
-                >
+                <span className={entry.status === 'blocked' ? 'font-medium text-danger' : 'font-medium text-ink'}>
                   {entry.action}
                 </span>
                 <span className="ml-2.5 text-[12px] text-muted">{entry.detail}</span>

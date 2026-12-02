@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { Address } from 'viem';
-import { addrLink, shortAddr } from '../lib/aevum';
-import { IconExternal, IconPlus, IconSlash } from './Icons';
-import type { AgreementItem, PayeeEntry } from '../types';
+import { addrLink, PAYSTREAM_ADDRESS, shortAddr } from '../lib/aevum';
+import { IconExternal, IconPlus, IconReceipt, IconRotate, IconSlash } from './Icons';
+import type { AgreementItem, PayeeEntry, ReceiptData } from '../types';
 
 function initials(handle: string): string {
   const c = handle.replace(/^@/, '');
@@ -28,6 +28,7 @@ interface EscrowTabProps {
     durationHours: number;
     gasless: boolean;
   }) => Promise<void>;
+  onSubmitDeliverable: (agreementId: number, milestoneIdx: number, uri: string) => Promise<void>;
   onReleaseMilestone: (agreementId: number, milestoneIdx: number, viaAi: boolean) => Promise<void>;
   onUpdateGuard: (
     agreementId: number,
@@ -37,8 +38,10 @@ interface EscrowTabProps {
   ) => Promise<void>;
   onRevokeAgent: (agreementId: number) => Promise<void>;
   onRevokeAllAgents: () => Promise<void>;
+  onSyncAgreementWallet: (agreementId: number) => Promise<void>;
   onCancelAgreement: (agreementId: number) => Promise<void>;
   onSignEip3009Preview: (agreement: AgreementItem) => Promise<void>;
+  onOpenReceipt: (receipt: ReceiptData) => void;
 }
 
 export function EscrowTab({
@@ -49,12 +52,15 @@ export function EscrowTab({
   searchQuery,
   globalKillSwitchCount,
   onCreateAgreement,
+  onSubmitDeliverable,
   onReleaseMilestone,
   onUpdateGuard,
   onRevokeAgent,
   onRevokeAllAgents,
+  onSyncAgreementWallet,
   onCancelAgreement,
   onSignEip3009Preview,
+  onOpenReceipt,
 }: EscrowTabProps) {
   const defaultHandle =
     payees.find((p) => p.handle.toLowerCase() === '@alice.dev')?.handle ??
@@ -74,6 +80,10 @@ export function EscrowTab({
     { title: 'Relayer + Testnet E2E', amount: 1.0 },
   ]);
   const [busy, setBusy] = useState(false);
+
+  // Inline Submit PR deliverable state
+  const [openPrKey, setOpenPrKey] = useState<string | null>(null);
+  const [prDrafts, setPrDrafts] = useState<Record<string, string>>({});
 
   const selectedPayee = payees.find((p) => p.handle === selectedHandle) ?? payees[0];
   const draftTotal = draftMilestones.reduce((s, m) => s + (Number(m.amount) || 0), 0);
@@ -110,7 +120,6 @@ export function EscrowTab({
 
   return (
     <div className="space-y-6">
-      {/* Page Title + Compact Action Pills */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-ink">Escrow</h1>
         <div className="flex flex-wrap items-center gap-2">
@@ -289,7 +298,7 @@ export function EscrowTab({
         </section>
       )}
 
-      {/* Agreements List */}
+      {/* Agreements */}
       {loading ? (
         <div className="m-card space-y-4 p-6">
           <div className="skeleton-bar h-5 w-44" />
@@ -301,13 +310,16 @@ export function EscrowTab({
             (p) => p.handle.toLowerCase() === ag.payeeHandle.toLowerCase()
           );
           const payeeRevoked = payeeProfile ? !payeeProfile.active : false;
+          const walletOutOfSync =
+            Boolean(payeeProfile) &&
+            payeeProfile!.active &&
+            payeeProfile!.wallet.toLowerCase() !== ag.payee.toLowerCase();
           const budgetPct =
             ag.agentTotalCap > 0 ? Math.min(100, (ag.agentSpent / ag.agentTotalCap) * 100) : 100;
           const remainingAgentBudget = Math.max(0, ag.agentTotalCap - ag.agentSpent);
 
           return (
             <article key={ag.id} className="m-card overflow-hidden">
-              {/* Header Row with Monogram & Structured Key-Value Metadata */}
               <div className="flex flex-wrap items-start justify-between gap-4 px-6 py-5">
                 <div className="flex items-start gap-3">
                   <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-soft font-mono text-[11px] font-medium text-ink">
@@ -326,16 +338,20 @@ export function EscrowTab({
                               ? 'bg-[#B4B7C5]'
                               : payeeRevoked || ag.agentRevoked
                                 ? 'bg-danger'
-                                : 'bg-ok'
+                                : walletOutOfSync
+                                  ? 'bg-warn'
+                                  : 'bg-ok'
                           }`}
                         />
                         {ag.cancelled
                           ? 'Cancelled'
                           : payeeRevoked
                             ? 'Payee revoked'
-                            : ag.agentRevoked
-                              ? 'Agent revoked'
-                              : 'Active'}
+                            : walletOutOfSync
+                              ? 'Wallet rotated'
+                              : ag.agentRevoked
+                                ? 'Agent revoked'
+                                : 'Active'}
                       </span>
                     </div>
 
@@ -369,7 +385,17 @@ export function EscrowTab({
                 </div>
 
                 {!ag.cancelled && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {walletOutOfSync && (
+                      <button
+                        type="button"
+                        onClick={() => onSyncAgreementWallet(ag.id)}
+                        className="m-btn-primary !h-8 !text-[12px]"
+                      >
+                        <IconRotate className="h-3.5 w-3.5" />
+                        Sync wallet
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() =>
@@ -397,7 +423,7 @@ export function EscrowTab({
                 )}
               </div>
 
-              {/* Understated Monochrome Guardrail Controls */}
+              {/* Guardrail Controls */}
               <div className="grid grid-cols-1 gap-5 border-t border-[#F0F1F5] bg-[#FAFAFC] px-6 py-4 sm:grid-cols-2">
                 <div>
                   <div className="flex justify-between text-[12px]">
@@ -440,7 +466,7 @@ export function EscrowTab({
                 </div>
               </div>
 
-              {/* Clean Milestones Table */}
+              {/* Milestones Table */}
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-[13px]">
                   <thead>
@@ -455,10 +481,27 @@ export function EscrowTab({
                     {ag.milestones.map((ms) => {
                       const overPerTx = ms.amount > ag.agentPerTxCap;
                       const overTotal = ms.amount > remainingAgentBudget;
+                      const prKey = `${ag.id}-${ms.id}`;
+                      const draftUri =
+                        prDrafts[prKey] ??
+                        ms.deliverableUri ??
+                        'https://github.com/qday-io/aevum-starter-kit';
+
                       return (
                         <tr key={ms.id} className="hover:bg-[#FAFBFD]">
-                          <td className="px-6 py-3.5 font-medium text-ink">
-                            {ms.title}
+                          <td className="px-6 py-3.5">
+                            <div className="font-medium text-ink">{ms.title}</div>
+                            {ms.deliverableUri && (
+                              <a
+                                href={ms.deliverableUri}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] text-muted hover:text-ink"
+                              >
+                                {ms.deliverableUri}
+                                <IconExternal className="h-2.5 w-2.5" />
+                              </a>
+                            )}
                             {ms.auditReportHash &&
                               ms.auditReportHash !== '0x' &&
                               ms.auditReportHash !==
@@ -467,9 +510,39 @@ export function EscrowTab({
                                   audit {ms.auditReportHash.slice(0, 14)}...
                                 </div>
                               )}
+                            {openPrKey === prKey && (
+                              <div className="mt-2.5 flex max-w-md items-center gap-2">
+                                <input
+                                  value={draftUri}
+                                  onChange={(e) =>
+                                    setPrDrafts((prev) => ({ ...prev, [prKey]: e.target.value }))
+                                  }
+                                  placeholder="https://github.com/..."
+                                  className="m-input !h-8 font-mono text-[12px]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await onSubmitDeliverable(ag.id, ms.id, draftUri);
+                                    setOpenPrKey(null);
+                                  }}
+                                  className="m-btn-primary !h-8 shrink-0 !text-[12px]"
+                                >
+                                  Save PR
+                                </button>
+                              </div>
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-[12px] text-secondary">
-                            <span>{ms.status === 'RELEASED' ? 'Released' : ms.status === 'CANCELLED' ? 'Cancelled' : 'Pending'}</span>
+                            <span>
+                              {ms.status === 'RELEASED'
+                                ? 'Released'
+                                : ms.status === 'CANCELLED'
+                                  ? 'Cancelled'
+                                  : ms.status === 'SUBMITTED'
+                                    ? 'Submitted'
+                                    : 'Pending'}
+                            </span>
                             {ms.status !== 'RELEASED' &&
                               ms.status !== 'CANCELLED' &&
                               (overPerTx || overTotal) && (
@@ -479,31 +552,67 @@ export function EscrowTab({
                               )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono tabular-nums text-ink">
-                            <span className={ms.status === 'CANCELLED' ? 'text-muted line-through' : ''}>
+                            <span
+                              className={ms.status === 'CANCELLED' ? 'text-muted line-through' : ''}
+                            >
                               {ms.amount.toFixed(2)} tUSD8
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-6 py-3.5 text-right">
                             {!ag.cancelled &&
-                              ms.status !== 'RELEASED' &&
-                              ms.status !== 'CANCELLED' && (
-                                <div className="inline-flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => onReleaseMilestone(ag.id, ms.id, true)}
-                                    className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
-                                  >
-                                    AI release
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onReleaseMilestone(ag.id, ms.id, false)}
-                                    className="m-btn-primary !h-7 !px-2.5 !text-[12px]"
-                                  >
-                                    Approve
-                                  </button>
-                                </div>
-                              )}
+                            ms.status !== 'RELEASED' &&
+                            ms.status !== 'CANCELLED' ? (
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setOpenPrKey(openPrKey === prKey ? null : prKey)
+                                  }
+                                  className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+                                >
+                                  Submit PR
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onReleaseMilestone(ag.id, ms.id, true)}
+                                  className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+                                >
+                                  AI release
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onReleaseMilestone(ag.id, ms.id, false)}
+                                  className="m-btn-primary !h-7 !px-2.5 !text-[12px]"
+                                >
+                                  Approve
+                                </button>
+                              </div>
+                            ) : ms.status === 'RELEASED' ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenReceipt({
+                                    id: `RCPT-AG${ag.id}-M${ms.id + 1}`,
+                                    kind: 'Escrow Milestone',
+                                    payeeHandle: ag.payeeHandle,
+                                    payeeWallet: ag.payee,
+                                    legalEntityHash: payeeProfile?.legalHash,
+                                    amount: `${ms.amount.toFixed(2)} tUSD8`,
+                                    status: 'Released',
+                                    timestamp: ms.releasedAt
+                                      ? new Date(ms.releasedAt * 1000).toISOString()
+                                      : new Date().toISOString(),
+                                    deliverableUri: ms.deliverableUri || undefined,
+                                    auditReportHash: ms.auditReportHash,
+                                    contractAddress: PAYSTREAM_ADDRESS,
+                                  })
+                                }
+                                className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+                              >
+                                <IconReceipt className="h-3.5 w-3.5" />
+                                Receipt
+                              </button>
+                            ) : null}
                           </td>
                         </tr>
                       );
@@ -512,11 +621,10 @@ export function EscrowTab({
                 </table>
               </div>
 
-              {/* Quiet Footer Action */}
               <div className="flex items-center justify-between border-t border-[#F0F1F5] px-6 py-3 text-[12px]">
                 <span className="font-mono text-[11px] text-muted">
-                  Expires {new Date(ag.agentExpiresAt * 1000).toLocaleDateString()} · Parameter-bound
-                  EIP-3009
+                  Expires {new Date(ag.agentExpiresAt * 1000).toLocaleDateString('en-US')} ·
+                  Parameter-bound EIP-3009
                 </span>
                 <button
                   type="button"

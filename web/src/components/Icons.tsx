@@ -149,3 +149,42 @@ export function IconSlash(props: IconProps) {
     </svg>
   );
 }
+
+export function IconDownload(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" {...props}>
+      <path d="M10 3.5v9.5" />
+      <path d="M6.5 9.8L10 13.3l3.5-3.5" />
+      <path d="M4 15.8h12" />
+    </svg>
+  );
+}
+
+export function IconReceipt(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" {...props}>
+      <path d="M4.5 3h11v14l-2-1.5-1.75 1.5L10 15.5 8.25 17 6.5 15.5l-2 1.5V3z" />
+      <path d="M7.5 7h5M7.5 10h5M7.5 13h3" />
+    </svg>
+  );
+}
+
+export function IconRotate(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" {...props}>
+      <path d="M4.5 8.5A6 6 0 0 1 15 6.3" />
+      <path d="M15.5 3.5v3.2h-3.2" />
+      <path d="M15.5 11.5A6 6 0 0 1 5 13.7" />
+      <path d="M4.5 16.5v-3.2h3.2" />
+    </svg>
+  );
+}
+
+export function IconCopy(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" {...props}>
+      <rect x="7" y="7" width="9" height="9" rx="1.2" />
+      <path d="M13 7V4.8A1.2 1.2 0 0 0 11.8 3.6H4.8A1.2 1.2 0 0 0 3.6 4.8v7A1.2 1.2 0 0 0 4.8 13H7" />
+    </svg>
+  );
+}

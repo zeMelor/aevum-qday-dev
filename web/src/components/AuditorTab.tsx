@@ -6,6 +6,7 @@ interface AuditorTabProps {
   agreements: AgreementItem[];
   auditResult: AuditResult | null;
   auditing: boolean;
+  aiAgentAvailable: boolean;
   onRunAudit: (input: {
     agreementId: number;
     milestoneIdx: number;
@@ -15,10 +16,14 @@ interface AuditorTabProps {
   onReleaseMilestone: (agreementId: number, milestoneIdx: number, viaAi: boolean) => Promise<void>;
 }
 
+const DEFAULT_DELIVERABLE =
+  'Milestone complete: https://github.com/qday-io/aevum-starter-kit. All 11 Hardhat tests pass and Shanghai EVM bytecode is verified (0 Cancun opcodes).';
+
 export function AuditorTab({
   agreements,
   auditResult,
   auditing,
+  aiAgentAvailable,
   onRunAudit,
   onReleaseMilestone,
 }: AuditorTabProps) {
@@ -36,9 +41,20 @@ export function AuditorTab({
 
   const currentMs = currentAg?.milestones[milestoneIdx] ?? currentAg?.milestones[0];
 
-  const [deliverableText, setDeliverableText] = useState(
-    'Milestone complete: https://github.com/qday-io/aevum-starter-kit. All 11 Hardhat tests pass and Shanghai EVM bytecode is verified (0 Cancun opcodes).'
-  );
+  const [deliverableText, setDeliverableText] = useState(DEFAULT_DELIVERABLE);
+  const [loadedFromChain, setLoadedFromChain] = useState(false);
+
+  // Auto-sync submitted on-chain deliverableUri when selecting a milestone
+  useEffect(() => {
+    if (currentMs?.deliverableUri && currentMs.deliverableUri.trim().length > 0) {
+      setDeliverableText(
+        `On-chain submitted deliverable: ${currentMs.deliverableUri}`
+      );
+      setLoadedFromChain(true);
+    } else {
+      setLoadedFromChain(false);
+    }
+  }, [currentAg?.id, currentMs?.id, currentMs?.deliverableUri]);
 
   const presets = [
     {
@@ -71,17 +87,30 @@ export function AuditorTab({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-ink">AI Audit</h1>
-        {auditResult && (
-          <span className="font-mono text-[12px] text-muted">{auditResult.llmProvider}</span>
-        )}
+        <div className="flex items-center gap-3 font-mono text-[12px] text-muted">
+          {aiAgentAvailable && (
+            <span className="inline-flex items-center gap-1.5 text-secondary">
+              <span className="h-1.5 w-1.5 rounded-full bg-ok" />
+              Autonomous agent online
+            </span>
+          )}
+          {auditResult && <span>{auditResult.llmProvider}</span>}
+        </div>
       </div>
 
-      {/* Stripe Radar x Mercury 2-Column Split */}
+      {/* 2-Column Split */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Input & Controls */}
+        {/* Left: Deliverable Input */}
         <section className="m-card p-6 lg:col-span-6">
           <div className="flex items-center justify-between pb-4">
-            <h2 className="text-[14px] font-semibold text-ink">Deliverable payload</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[14px] font-semibold text-ink">Deliverable payload</h2>
+              {loadedFromChain && (
+                <span className="rounded bg-okTint px-2 py-0.5 font-mono text-[10px] text-ok">
+                  On-chain URI
+                </span>
+              )}
+            </div>
             {currentAg && currentMs && (
               <span className="font-mono text-[12px] text-muted">
                 {currentMs.amount.toFixed(2)} / {currentAg.agentPerTxCap.toFixed(2)} cap
@@ -99,7 +128,7 @@ export function AuditorTab({
                     setAgreementId(Number(e.target.value));
                     setMilestoneIdx(0);
                   }}
-                  className="m-input font-mono text-[12px]"
+                  className="m-input !h-9 !py-0 font-mono text-[12px]"
                 >
                   {agreements.map((ag) => (
                     <option key={ag.id} value={ag.id}>
@@ -114,11 +143,11 @@ export function AuditorTab({
                 <select
                   value={milestoneIdx}
                   onChange={(e) => setMilestoneIdx(Number(e.target.value))}
-                  className="m-input font-mono text-[12px]"
+                  className="m-input !h-9 !py-0 font-mono text-[12px]"
                 >
                   {currentAg.milestones.map((ms) => (
                     <option key={ms.id} value={ms.id}>
-                      0{ms.id + 1} · {ms.amount.toFixed(2)} tUSD8
+                      M{ms.id + 1} · {ms.amount.toFixed(2)} tUSD8 · {ms.status.toLowerCase()}
                     </option>
                   ))}
                 </select>
@@ -134,6 +163,7 @@ export function AuditorTab({
                 onClick={() => {
                   setMilestoneIdx(p.msIdx);
                   setDeliverableText(p.text);
+                  setLoadedFromChain(false);
                 }}
                 className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
               >
@@ -145,11 +175,14 @@ export function AuditorTab({
           <textarea
             rows={6}
             value={deliverableText}
-            onChange={(e) => setDeliverableText(e.target.value)}
+            onChange={(e) => {
+              setDeliverableText(e.target.value);
+              setLoadedFromChain(false);
+            }}
             className="m-input mt-3 font-mono text-[12px] leading-relaxed"
           />
 
-          <div className="mt-4 flex items-center justify-between">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] text-muted">
               Budget left {remainingBudget.toFixed(2)} tUSD8
             </span>
@@ -196,7 +229,6 @@ export function AuditorTab({
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Verdict Strip */}
               <div
                 className={`rounded-[8px] p-4 text-[13px] ${
                   auditResult.injectionDetected
@@ -223,25 +255,55 @@ export function AuditorTab({
                   currentMs &&
                   !currentAg.cancelled &&
                   currentMs.status !== 'RELEASED' && (
-                    <div className="mt-3">
+                    <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                      {aiAgentAvailable && (
+                        <button
+                          type="button"
+                          disabled={auditing}
+                          onClick={() =>
+                            onRunAudit({
+                              agreementId: currentAg.id,
+                              milestoneIdx: currentMs.id,
+                              deliverableText,
+                              executeOnChain: true,
+                            })
+                          }
+                          className="m-btn-primary !h-8 !text-[12px]"
+                        >
+                          Auto-release via AI ({currentMs.amount.toFixed(2)} tUSD8)
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => onReleaseMilestone(currentAg.id, currentMs.id, true)}
-                        className="m-btn-primary !h-8 !text-[12px]"
+                        onClick={() => onReleaseMilestone(currentAg.id, currentMs.id, false)}
+                        className="m-btn-secondary !h-8 !text-[12px]"
                       >
-                        Release {currentMs.amount.toFixed(2)} tUSD8
+                        Employer approve
                       </button>
                     </div>
                   )}
+
+                {auditResult.executedTx && (
+                  <div className="mt-3 flex items-center justify-between rounded-[6px] bg-panel px-3 py-2 font-mono text-[11px]">
+                    <span className="font-medium text-ok">Settled autonomously on QDay</span>
+                    <a
+                      href={auditResult.executedTx.explorerUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-ink hover:underline"
+                    >
+                      {auditResult.executedTx.hash.slice(0, 14)}...
+                      <IconExternal className="h-3 w-3" />
+                    </a>
+                  </div>
+                )}
               </div>
 
-              {/* Report Hash */}
               <div className="flex items-center justify-between gap-2 rounded-[7px] bg-[#FAFAFC] px-3 py-2 font-mono text-[11px]">
                 <span className="text-muted">auditReportHash</span>
                 <span className="truncate text-ink">{auditResult.auditReportHash}</span>
               </div>
 
-              {/* Clean 3-Layer Table */}
               <div className="divide-y divide-[#F1F2F6] border-t border-[#F0F1F5]">
                 {auditResult.layers.map((layer) => (
                   <div key={layer.layer} className="py-3 text-[12px]">
@@ -264,7 +326,6 @@ export function AuditorTab({
                 ))}
               </div>
 
-              {/* Flags if any */}
               {auditResult.flags.length > 0 && (
                 <div className="border-t border-[#F0F1F5] pt-3">
                   <div className="mb-1.5 text-[12px] font-medium text-ink">
@@ -278,7 +339,6 @@ export function AuditorTab({
                 </div>
               )}
 
-              {/* Verified Artifact Link */}
               {auditResult.artifacts.length > 0 && (
                 <div className="border-t border-[#F0F1F5] pt-3 text-[12px]">
                   {auditResult.artifacts.map((art) => (
@@ -292,7 +352,11 @@ export function AuditorTab({
                         {art.url}
                         <IconExternal className="h-3 w-3 shrink-0" />
                       </a>
-                      <span className={`shrink-0 font-mono text-[11px] ${art.verified ? 'text-ok' : 'text-warn'}`}>
+                      <span
+                        className={`shrink-0 font-mono text-[11px] ${
+                          art.verified ? 'text-ok' : 'text-warn'
+                        }`}
+                      >
                         {art.verified ? 'Verified' : 'Unverified'}
                       </span>
                     </div>
