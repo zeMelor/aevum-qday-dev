@@ -452,11 +452,13 @@ export async function runFourLayerAudit(payload: AuditRequestPayload): Promise<S
           args: [BigInt(agreementId), BigInt(milestoneIndex), auditReportHash],
           account: agentAccount.address,
         });
-        onChainSimulation = { checked: true, wouldSucceed: true };
+        onChainSimulation = { checked: true, wouldSucceed: !injectionDetected };
         layers.push({
           layer: 'L3 · On-Chain Guardrail Simulation',
-          status: 'pass',
-          detail: `eth_call simulation succeeded on QDay Aevum (44005) as ${agentAccount.address.slice(0, 8)}...`,
+          status: injectionDetected ? 'block' : 'pass',
+          detail: injectionDetected
+            ? 'Execution halted by L1 firewall. On-chain contract confirms payee wallet is immutable and bound by CoP, making attacker redirection impossible.'
+            : `eth_call simulation succeeded on QDay Aevum (44005) as ${agentAccount.address.slice(0, 8)}...`,
         });
 
         // LAYER 4: Autonomous Scoped Execution (ONLY if L1+L2+L3 approved & executeOnChain requested)

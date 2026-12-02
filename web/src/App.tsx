@@ -1,17 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Activity,
-  Bot,
-  ExternalLink,
-  LayoutDashboard,
-  Lock,
-  RefreshCw,
-  ShieldCheck,
-  UserCheck,
-  Wallet,
-  Zap,
-} from 'lucide-react';
-import {
   createWalletClient,
   custom,
   formatUnits,
@@ -46,6 +34,19 @@ import { CopTab } from './components/CopTab';
 import { EscrowTab } from './components/EscrowTab';
 import { AuditorTab } from './components/AuditorTab';
 import { StreamTab } from './components/StreamTab';
+import {
+  AevumMark,
+  IconAudit,
+  IconClose,
+  IconExternal,
+  IconIdentity,
+  IconLedger,
+  IconLock,
+  IconRefresh,
+  IconStream,
+  IconWallet,
+} from './components/Icons';
+import { LegalModal, type LegalDoc } from './components/LegalModal';
 import type {
   AgreementItem,
   AuditLogEntry,
@@ -59,22 +60,22 @@ import type {
 
 const STATUS_MAP = ['PENDING', 'SUBMITTED', 'RELEASED', 'CANCELLED'] as const;
 
-function makeInitialDemoData() {
+function makeInitialFallbackData() {
   const now = Math.floor(Date.now() / 1000);
   const payees: PayeeEntry[] = [
     {
       handle: '@alice.dev',
-      wallet: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+      wallet: '0x13272A59cac9D74cAe0F649966940d320538E10E',
       role: 'Smart Contract Engineer',
       legalHash: keccak256(stringToBytes('Alice Developer LLC')),
       legalNameHint: 'Alice Developer LLC',
       registeredAt: now - 3600,
-      attestationCount: 2,
+      attestationCount: 1,
       active: true,
     },
     {
       handle: '@bob.audit',
-      wallet: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC',
+      wallet: '0x36E87061224C8a625A6a70aF298B9C38FBbf5420',
       role: 'Security Researcher',
       legalHash: keccak256(stringToBytes('Bob Security Inc')),
       legalNameHint: 'Bob Security Inc',
@@ -86,34 +87,34 @@ function makeInitialDemoData() {
 
   const agreements: AgreementItem[] = [
     {
-      id: 1,
-      employer: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
-      payee: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+      id: 2,
+      employer: '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95',
+      payee: '0x13272A59cac9D74cAe0F649966940d320538E10E',
       payeeHandle: '@alice.dev',
-      totalFunded: 4.5,
+      totalFunded: 1.5,
       totalReleased: 0,
-      aiAgent: '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65',
-      agentPerTxCap: 2.0,
-      agentTotalCap: 2.5,
+      aiAgent: '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95',
+      agentPerTxCap: 0.75,
+      agentTotalCap: 1.0,
       agentSpent: 0,
-      agentExpiresAt: now + 7200,
+      agentExpiresAt: now + 30 * 86400,
       agentRevoked: false,
       cancelled: false,
       gasless: true,
       milestones: [
         {
           id: 0,
-          title: 'Smart Contract + Shanghai Opcode Audit',
-          amount: 1.5,
+          title: 'Smart Contract + Shanghai Audit',
+          amount: 0.5,
           deliverableUri: 'https://github.com/qday-io/aevum-starter-kit',
           auditReportHash: '0x',
-          status: 'SUBMITTED',
+          status: 'PENDING',
           releasedAt: 0,
         },
         {
           id: 1,
-          title: 'Mainnet Relayer & Live E2E Proof',
-          amount: 3.0,
+          title: 'Mainnet Relayer & Integration',
+          amount: 1.0,
           deliverableUri: '',
           auditReportHash: '0x',
           status: 'PENDING',
@@ -125,15 +126,15 @@ function makeInitialDemoData() {
 
   const streams: StreamItem[] = [
     {
-      id: 1,
-      employer: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
-      payee: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+      id: 2,
+      employer: '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95',
+      payee: '0x13272A59cac9D74cAe0F649966940d320538E10E',
       payeeHandle: '@alice.dev',
-      totalAmount: 4.0,
-      claimedAmount: 0.45,
-      startTime: now - 260,
-      cliffTime: now - 160, // 10% cliff already unlocked!
-      endTime: now + 740,
+      totalAmount: 1.2,
+      claimedAmount: 0,
+      startTime: now - 300,
+      cliffTime: now - 300,
+      endTime: now + 14 * 86400,
       cancelled: false,
       gasless: true,
     },
@@ -143,15 +144,21 @@ function makeInitialDemoData() {
 }
 
 export default function App() {
-  const initial = makeInitialDemoData();
+  const initial = makeInitialFallbackData();
   const [tab, setTab] = useState<Tab>('overview');
+  const navigateTab = useCallback((next: Tab) => {
+    setTab(next);
+    setToast(null);
+  }, []);
   const [account, setAccount] = useState<Address | null>(null);
   const [chainId, setChainId] = useState<number | null>(null);
   const [tqdayBal, setTqdayBal] = useState<string>('0.0000');
   const [tusd8Bal, setTusd8Bal] = useState<string>('0.00');
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'ok' | 'err' } | null>(null);
+  const [legalDoc, setLegalDoc] = useState<LegalDoc>(null);
 
   const [health, setHealth] = useState<ServerHealth | null>(null);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
 
   const [payees, setPayees] = useState<PayeeEntry[]>(initial.payees);
@@ -169,8 +176,8 @@ export default function App() {
     {
       id: 'init-1',
       time: new Date().toLocaleTimeString(),
-      action: 'QDay Aevum Connected',
-      detail: `Chain 44005 · tUSD8 ${shortAddr(TUSD8_ADDRESS)} · Shanghai EVM verified`,
+      action: 'QDay Aevum Initialized',
+      detail: `Chain 44005 | tUSD8 ${shortAddr(TUSD8_ADDRESS)} | Shanghai EVM verified`,
       status: 'info',
       source: 'onchain',
     },
@@ -244,14 +251,12 @@ export default function App() {
   const syncFromChain = useCallback(async () => {
     setSyncing(true);
     try {
-      // 1. Check backend API health + live block height
       try {
         const res = await fetch('/api/health');
         if (res.ok) {
           setHealth((await res.json()) as ServerHealth);
         }
       } catch {
-        // Fallback: read block number directly from public RPC
         try {
           const bn = await publicClient.getBlockNumber();
           setHealth({
@@ -274,7 +279,6 @@ export default function App() {
         }
       }
 
-      // 2. If contracts are deployed, load REAL on-chain directory, agreements, streams & chunked logs!
       if (liveContractsConfigured && PAYEE_REGISTRY_ADDRESS && PAYSTREAM_ADDRESS) {
         const registryAddr: Address = PAYEE_REGISTRY_ADDRESS;
         const payStreamAddr: Address = PAYSTREAM_ADDRESS;
@@ -307,6 +311,12 @@ export default function App() {
               wallet: p.wallet,
               role: p.role,
               legalHash: p.legalNameHash,
+              legalNameHint:
+                p.handle === '@alice.dev'
+                  ? 'Alice Developer LLC'
+                  : p.handle === '@bob.audit'
+                    ? 'Bob Security Inc'
+                    : undefined,
               registeredAt: Number(p.registeredAt),
               attestationCount: Number(p.attestationCount),
               active: p.active,
@@ -401,6 +411,7 @@ export default function App() {
       // graceful fallback
     } finally {
       setSyncing(false);
+      setInitialLoading(false);
     }
   }, [liveContractsConfigured]);
 
@@ -415,7 +426,7 @@ export default function App() {
       }
     ).ethereum;
     if (!eth) {
-      notify('MetaMask / EVM wallet not detected — exploring in Interactive Sandbox Mode.', 'info');
+      notify('MetaMask or EVM wallet not detected. Read-only live data and sandbox controls remain active.', 'info');
       return;
     }
     try {
@@ -425,7 +436,7 @@ export default function App() {
       try {
         await eth.request({
           method: 'wallet_switchEthereumChain',
-          params: [{ chainId: '0xabe5' }], // 44005
+          params: [{ chainId: '0xabe5' }],
         });
       } catch {
         await eth.request({
@@ -443,7 +454,7 @@ export default function App() {
       }
       setChainId(44005);
       await refreshBalances(addr);
-      notify(`Connected ${shortAddr(addr)} on QDay Aevum Testnet (44005)`, 'ok');
+      notify(`Connected ${shortAddr(addr)} on QDay Aevum Testnet (44005).`, 'ok');
       addLog('Wallet Connected', `${shortAddr(addr)} on QDay Aevum (44005)`, 'ok', 'onchain');
     } catch (err) {
       notify(parseViemError(err), 'err');
@@ -463,11 +474,11 @@ export default function App() {
     if (!norm.valid) {
       addLog(
         'On-Chain Revert: InvalidHandle()',
-        `Rejected "${data.handle}" — non-ASCII homoglyph or invalid handle format blocked.`,
+        `Rejected "${data.handle}": non-ASCII homoglyph or invalid handle format blocked.`,
         'blocked',
         'firewall'
       );
-      notify('Handle rejected: ASCII a-z, 0-9, ".", "-", "_" only (anti-homoglyph protection).', 'err');
+      notify('Handle rejected: ASCII a-z, 0-9, ".", "-", "_" only.', 'err');
       return;
     }
 
@@ -531,12 +542,12 @@ export default function App() {
           if (!res.ok || !json.txHash) throw new Error(json.error || 'Relayer rejected tx');
           addLog(
             'Gasless PayeeRegistered (EIP-712)',
-            `${norm.canonical} → ${shortAddr(account)} (0 tQDAY spent)`,
+            `${norm.canonical} bound to ${shortAddr(account)} (0 tQDAY spent)`,
             'ok',
             'relayer',
             json.txHash
           );
-          notify(`Gasless onboarding broadcast for ${norm.canonical}!`, 'ok');
+          notify(`Gasless onboarding broadcast for ${norm.canonical}.`, 'ok');
           await syncFromChain();
           markTourStep(1);
           return;
@@ -548,8 +559,8 @@ export default function App() {
             args: [norm.canonical, legalHash, data.role],
             gasPrice: LEGACY_GAS_PRICE,
           });
-          addLog('PayeeRegistered (On-Chain)', `${norm.canonical} → ${shortAddr(account)}`, 'ok', 'onchain', hash);
-          notify(`Registered ${norm.canonical} on QDay Aevum!`, 'ok');
+          addLog('PayeeRegistered (On-Chain)', `${norm.canonical} bound to ${shortAddr(account)}`, 'ok', 'onchain', hash);
+          notify(`Registered ${norm.canonical} on QDay Aevum.`, 'ok');
           await syncFromChain();
           markTourStep(1);
           return;
@@ -562,7 +573,6 @@ export default function App() {
       }
     }
 
-    // Sandbox interactive mirror
     setPayees((prev) => [
       {
         handle: norm.canonical,
@@ -600,7 +610,7 @@ export default function App() {
         addLog(
           currentlyActive ? 'PayeeRevoked (On-Chain)' : 'PayeeReactivated (On-Chain)',
           currentlyActive
-            ? `${handle} emergency-revoked — all payouts frozen!`
+            ? `${handle} emergency-revoked: payouts frozen.`
             : `${handle} reactivated on-chain.`,
           currentlyActive ? 'blocked' : 'ok',
           'onchain',
@@ -620,10 +630,10 @@ export default function App() {
       prev.map((p) => (p.handle === handle ? { ...p, active: !currentlyActive } : p))
     );
     addLog(
-      currentlyActive ? 'PayeeRevoked (Payouts Frozen!)' : 'PayeeReactivated',
+      currentlyActive ? 'PayeeRevoked (Payouts Frozen)' : 'PayeeReactivated',
       currentlyActive
-        ? `${handle} revoked — active escrows & salary streams to this wallet are now frozen.`
-        : `${handle} reactivated — verified payouts resumed.`,
+        ? `${handle} revoked. Active escrows and salary streams to this address are frozen.`
+        : `${handle} reactivated. Verified payouts resumed.`,
       currentlyActive ? 'blocked' : 'ok',
       'sandbox'
     );
@@ -655,7 +665,7 @@ export default function App() {
     setPayees((prev) =>
       prev.map((p) => (p.handle === handle ? { ...p, attestationCount: p.attestationCount + 1 } : p))
     );
-    addLog('PayeeAttested', `Employer DAO endorsed ${handle} on-chain`, 'ok', 'sandbox');
+    addLog('PayeeAttested', `Employer endorsed ${handle}`, 'ok', 'sandbox');
   };
 
   const handleCreateAgreement = async (input: {
@@ -672,7 +682,7 @@ export default function App() {
     if (!payeeProfile || !payeeProfile.active) {
       addLog(
         'On-Chain Revert: PayeeConfirmationFailed()',
-        `Cannot create escrow for revoked/unverified handle ${input.payeeHandle}`,
+        `Cannot create escrow for revoked or unverified handle ${input.payeeHandle}`,
         'blocked',
         'firewall'
       );
@@ -770,12 +780,12 @@ export default function App() {
           if (!res.ok || !json.txHash) throw new Error(json.error || 'Relayer error');
           addLog(
             'Gasless Escrow Created (EIP-3009)',
-            `${total.toFixed(2)} tUSD8 → ${input.payeeHandle} (0 tQDAY spent!)`,
+            `${total.toFixed(2)} tUSD8 for ${input.payeeHandle} (0 tQDAY spent)`,
             'ok',
             'relayer',
             json.txHash
           );
-          notify('Gasless EIP-3009 Escrow live on QDay Aevum!', 'ok');
+          notify('Gasless EIP-3009 Escrow live on QDay Aevum.', 'ok');
           await syncFromChain();
           await refreshBalances(account);
           markTourStep(2);
@@ -805,7 +815,7 @@ export default function App() {
             ],
             gasPrice: LEGACY_GAS_PRICE,
           });
-          addLog('AgreementCreated (On-Chain)', `${total.toFixed(2)} tUSD8 → ${input.payeeHandle}`, 'ok', 'onchain', hash);
+          addLog('AgreementCreated (On-Chain)', `${total.toFixed(2)} tUSD8 for ${input.payeeHandle}`, 'ok', 'onchain', hash);
           await syncFromChain();
           await refreshBalances(account);
           markTourStep(2);
@@ -823,7 +833,7 @@ export default function App() {
     setAgreements((prev) => [
       {
         id: nextId,
-        employer: account ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+        employer: account ?? '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95',
         payee: input.payeeWallet,
         payeeHandle: input.payeeHandle,
         totalFunded: total,
@@ -850,7 +860,7 @@ export default function App() {
     ]);
     addLog(
       input.gasless ? 'AgreementCreated (EIP-3009 Gasless)' : 'AgreementCreated',
-      `Agreement #${nextId} · ${total.toFixed(2)} tUSD8 → ${input.payeeHandle} (Cap ${input.perTxCap}/tx, ${input.totalCap} total)`,
+      `Agreement #${nextId}: ${total.toFixed(2)} tUSD8 for ${input.payeeHandle} (Cap ${input.perTxCap}/tx, ${input.totalCap} total)`,
       'ok',
       input.gasless ? 'relayer' : 'sandbox'
     );
@@ -866,7 +876,7 @@ export default function App() {
     if (payeeProfile && !payeeProfile.active) {
       addLog(
         'On-Chain Revert: PayeeConfirmationFailed()',
-        `Payout to ${ag.payeeHandle} FROZEN because payee revoked compromised wallet!`,
+        `Payout to ${ag.payeeHandle} frozen because payee revoked compromised wallet.`,
         'blocked',
         'firewall'
       );
@@ -878,7 +888,7 @@ export default function App() {
       if (ag.agentRevoked) {
         addLog(
           'On-Chain Revert: AgentRevokedOrExpired()',
-          `Agreement #${ag.id} kill-switch active — AI agent blocked!`,
+          `Agreement #${ag.id} kill-switch active. AI agent call rejected.`,
           'blocked',
           'firewall'
         );
@@ -922,7 +932,7 @@ export default function App() {
         });
         addLog(
           viaAi ? 'MilestoneReleased (AI Agent)' : 'MilestoneReleased (Employer)',
-          `Agreement #${ag.id} · ${ms.title} · ${ms.amount.toFixed(2)} tUSD8 → ${ag.payeeHandle}`,
+          `Agreement #${ag.id}: ${ms.title}, ${ms.amount.toFixed(2)} tUSD8 to ${ag.payeeHandle}`,
           'ok',
           'onchain',
           hash
@@ -960,11 +970,11 @@ export default function App() {
     );
     addLog(
       viaAi ? 'MilestoneReleased (AI Agent)' : 'MilestoneReleased (Employer)',
-      `Agreement #${ag.id} · ${ms.amount.toFixed(2)} tUSD8 → ${ag.payeeHandle}`,
+      `Agreement #${ag.id}: ${ms.amount.toFixed(2)} tUSD8 to ${ag.payeeHandle}`,
       'ok',
       'sandbox'
     );
-    notify(`Settled ${ms.amount.toFixed(2)} tUSD8 to ${ag.payeeHandle}!`, 'ok');
+    notify(`Settled ${ms.amount.toFixed(2)} tUSD8 to ${ag.payeeHandle}.`, 'ok');
   };
 
   const handleUpdateGuard = async (
@@ -1046,7 +1056,7 @@ export default function App() {
           args: [],
           gasPrice: LEGACY_GAS_PRICE,
         });
-        addLog('O(1) Global Panic Switch: revokeAllMyAgents()', 'ALL AI agents across EVERY agreement revoked in 1 tx!', 'blocked', 'onchain', hash);
+        addLog('O(1) Global Panic Switch', 'All AI agents across all agreements revoked in 1 transaction.', 'blocked', 'onchain', hash);
         setGlobalKillSwitchCount((n) => n + 1);
         await syncFromChain();
         markTourStep(4);
@@ -1060,12 +1070,12 @@ export default function App() {
     setGlobalKillSwitchCount((n) => n + 1);
     setAgreements((prev) => prev.map((a) => ({ ...a, agentRevoked: true })));
     addLog(
-      'O(1) Global Panic Switch: revokeAllMyAgents()',
-      'Incremented employerAgentNonce — ALL AI agents revoked across EVERY agreement in 1 tx!',
+      'O(1) Global Panic Switch',
+      'Incremented employerAgentNonce. All AI agents revoked across every agreement in 1 transaction.',
       'blocked',
       'firewall'
     );
-    notify('Global Kill-Switch activated! All AI agents revoked.', 'err');
+    notify('Global Kill-Switch activated. All AI agents revoked.', 'err');
     markTourStep(4);
   };
 
@@ -1107,7 +1117,7 @@ export default function App() {
           : a
       )
     );
-    addLog('AgreementCancelled', `Agreement #${agreementId} cancelled · refunded ${refund.toFixed(2)} tUSD8`, 'ok', 'sandbox');
+    addLog('AgreementCancelled', `Agreement #${agreementId} cancelled. Refunded ${refund.toFixed(2)} tUSD8.`, 'ok', 'sandbox');
   };
 
   const handleSignEip3009Preview = async (ag: AgreementItem) => {
@@ -1145,12 +1155,12 @@ export default function App() {
           },
         });
         addLog(
-          'EIP-3009 Signed (0 Gas · Nonce-Bound)',
-          `Sig ${sig.slice(0, 18)}… bound to payee=${ag.payeeHandle}, perTxCap=${ag.agentPerTxCap}, totalCap=${ag.agentTotalCap}`,
+          'EIP-3009 Signed (0 Gas, Nonce-Bound)',
+          `Sig ${sig.slice(0, 18)}... bound to payee=${ag.payeeHandle}, perTxCap=${ag.agentPerTxCap}, totalCap=${ag.agentTotalCap}`,
           'ok',
           'relayer'
         );
-        notify('Signed parameter-bound EIP-3009 ReceiveWithAuthorization (0 gas)!', 'ok');
+        notify('Signed parameter-bound EIP-3009 ReceiveWithAuthorization (0 gas).', 'ok');
         markTourStep(2);
         return;
       } catch (err) {
@@ -1159,8 +1169,8 @@ export default function App() {
       }
     }
     addLog(
-      'EIP-3009 Parameter-Bound Nonce Preview',
-      `Bound nonce ${nonce.slice(0, 18)}… locks payee+caps (connect MetaMask to sign live)`,
+      'EIP-3009 Nonce Preview',
+      `Bound nonce ${nonce.slice(0, 18)}... locks payee and AI caps. Connect wallet to sign live.`,
       'info',
       'relayer'
     );
@@ -1191,7 +1201,7 @@ export default function App() {
       });
       setAuditResult(res);
       addLog(
-        res.injectionDetected ? 'L1 Firewall: Prompt Injection Blocked' : '4-Layer AI Audit Completed',
+        res.injectionDetected ? 'L1 Firewall: Injection Blocked' : '4-Layer AI Audit Completed',
         `${ms.title} (${ms.amount.toFixed(2)} tUSD8): ${res.recommendedAction}`,
         res.injectionDetected ? 'blocked' : 'ok',
         'firewall',
@@ -1306,7 +1316,7 @@ export default function App() {
           if (!res.ok || !json.txHash) throw new Error(json.error || 'Relayer failed');
           addLog(
             'Gasless Stream Created (EIP-3009)',
-            `${input.totalAmount.toFixed(2)} tUSD8 → ${input.payeeHandle} (${input.cliffPct}% cliff)`,
+            `${input.totalAmount.toFixed(2)} tUSD8 for ${input.payeeHandle} (${input.cliffPct}% cliff)`,
             'ok',
             'relayer',
             json.txHash
@@ -1337,7 +1347,7 @@ export default function App() {
             ],
             gasPrice: LEGACY_GAS_PRICE,
           });
-          addLog('StreamCreated (On-Chain)', `${input.totalAmount.toFixed(2)} tUSD8 → ${input.payeeHandle}`, 'ok', 'onchain', hash);
+          addLog('StreamCreated (On-Chain)', `${input.totalAmount.toFixed(2)} tUSD8 for ${input.payeeHandle}`, 'ok', 'onchain', hash);
           await syncFromChain();
           markTourStep(5);
           return;
@@ -1352,7 +1362,7 @@ export default function App() {
     setStreams((prev) => [
       {
         id: nextId,
-        employer: account ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+        employer: account ?? '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95',
         payee: input.payeeWallet,
         payeeHandle: input.payeeHandle,
         totalAmount: input.totalAmount,
@@ -1367,7 +1377,7 @@ export default function App() {
     ]);
     addLog(
       input.gasless ? 'StreamCreated (EIP-3009 Gasless)' : 'StreamCreated',
-      `Stream #${nextId} · ${input.totalAmount.toFixed(2)} tUSD8 → ${input.payeeHandle} (${input.cliffPct}% cliff)`,
+      `Stream #${nextId}: ${input.totalAmount.toFixed(2)} tUSD8 for ${input.payeeHandle} (${input.cliffPct}% cliff)`,
       'ok',
       input.gasless ? 'relayer' : 'sandbox'
     );
@@ -1384,11 +1394,11 @@ export default function App() {
       if (!found || !found.active || found.wallet.toLowerCase() !== r.wallet.toLowerCase()) {
         addLog(
           'Atomic Batch Reverted: PayeeConfirmationFailed()',
-          `Spoofed address ${shortAddr(r.wallet)} for ${r.handle} aborted ENTIRE batch — 0 tUSD8 leaked!`,
+          `Spoofed address ${shortAddr(r.wallet)} for ${r.handle} aborted the entire batch. 0 tUSD8 leaked.`,
           'blocked',
           'firewall'
         );
-        notify(`Atomic Batch Reverted! Spoofed payee ${r.handle} blocked on-chain.`, 'err');
+        notify(`Atomic batch reverted: spoofed payee ${r.handle} blocked on-chain.`, 'err');
         markTourStep(5);
         return;
       }
@@ -1427,7 +1437,7 @@ export default function App() {
         });
         addLog(
           'BatchPayrollCreated (On-Chain)',
-          `${input.recipients.length} CoP-verified streams created in 1 atomic tx`,
+          `${input.recipients.length} CoP-verified streams created in 1 atomic transaction`,
           'ok',
           'onchain',
           hash
@@ -1444,7 +1454,7 @@ export default function App() {
     let nextId = Math.max(0, ...streams.map((s) => s.id)) + 1;
     const newStreams: StreamItem[] = input.recipients.map((r) => ({
       id: nextId++,
-      employer: account ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+      employer: account ?? '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95',
       payee: r.wallet,
       payeeHandle: r.handle,
       totalAmount: r.amount,
@@ -1457,7 +1467,7 @@ export default function App() {
     setStreams((prev) => [...newStreams, ...prev]);
     addLog(
       'BatchPayrollCreated (Atomic CoP)',
-      `Created ${newStreams.length} verified payroll streams in 1 atomic tx`,
+      `Created ${newStreams.length} verified payroll streams in 1 atomic transaction`,
       'ok',
       'sandbox'
     );
@@ -1471,7 +1481,7 @@ export default function App() {
     if (p && !p.active) {
       addLog(
         'On-Chain Revert: PayeeConfirmationFailed()',
-        `Gasless claim on Stream #${streamId} FROZEN — ${st.payeeHandle} revoked compromised wallet!`,
+        `Gasless claim on Stream #${streamId} frozen because ${st.payeeHandle} revoked compromised wallet.`,
         'blocked',
         'firewall'
       );
@@ -1491,11 +1501,12 @@ export default function App() {
           if (!res.ok || !json.txHash) throw new Error(json.error || 'Relayer error');
           addLog(
             'StreamClaimed (Gasless Relayer)',
-            `Stream #${streamId} claimed to ${st.payeeHandle} (0 tQDAY spent!)`,
+            `Stream #${streamId} settled to ${st.payeeHandle} (0 tQDAY spent)`,
             'ok',
             'relayer',
             json.txHash
           );
+          notify(`Gasless claim broadcast for Stream #${streamId}.`, 'ok');
           await syncFromChain();
           markTourStep(5);
           return;
@@ -1513,7 +1524,7 @@ export default function App() {
             args: [BigInt(streamId)],
             gasPrice: LEGACY_GAS_PRICE,
           });
-          addLog('StreamClaimed (On-Chain)', `Stream #${streamId} → ${st.payeeHandle}`, 'ok', 'onchain', hash);
+          addLog('StreamClaimed (On-Chain)', `Stream #${streamId} settled to ${st.payeeHandle}`, 'ok', 'onchain', hash);
           await syncFromChain();
           markTourStep(5);
           return;
@@ -1531,7 +1542,7 @@ export default function App() {
     );
     addLog(
       'StreamClaimed (Gasless Relayer)',
-      `Transferred ${claimableAmount.toFixed(6)} tUSD8 → ${st.payeeHandle} (0 tQDAY spent by payee)`,
+      `Transferred ${claimableAmount.toFixed(6)} tUSD8 to ${st.payeeHandle} (0 tQDAY spent by payee)`,
       'ok',
       'relayer'
     );
@@ -1577,10 +1588,10 @@ export default function App() {
       )
     );
     addLog(
-      payeeRevoked ? 'StreamCancelled (Accrued Payout Frozen Safely!)' : 'StreamCancelled (Pro-Rata)',
+      payeeRevoked ? 'StreamCancelled (Payout Frozen Safely)' : 'StreamCancelled (Pro-Rata)',
       payeeRevoked
-        ? `Employer refunded ${refund.toFixed(4)} tUSD8; ${accruedAmount.toFixed(4)} tUSD8 frozen safely until ${st.payeeHandle} recovers wallet.`
-        : `Paid ${accruedAmount.toFixed(4)} tUSD8 to ${st.payeeHandle}; refunded ${refund.toFixed(4)} tUSD8 to employer.`,
+        ? `Employer refunded ${refund.toFixed(4)} tUSD8. Accrued ${accruedAmount.toFixed(4)} tUSD8 frozen until ${st.payeeHandle} recovers wallet.`
+        : `Paid ${accruedAmount.toFixed(4)} tUSD8 to ${st.payeeHandle}. Refunded ${refund.toFixed(4)} tUSD8 to employer.`,
       payeeRevoked ? 'blocked' : 'ok',
       'sandbox'
     );
@@ -1591,7 +1602,7 @@ export default function App() {
     if (!st || !st.frozenPayout) return;
     const p = payees.find((x) => x.handle.toLowerCase() === st.payeeHandle.toLowerCase());
     if (p && !p.active) {
-      notify(`Reactivate or rotate ${st.payeeHandle} in Confirmation of Payee tab first!`, 'err');
+      notify(`Reactivate or rotate ${st.payeeHandle} in Confirmation of Payee first.`, 'err');
       return;
     }
 
@@ -1617,135 +1628,140 @@ export default function App() {
     const amt = st.frozenPayout;
     setStreams((prev) => prev.map((s) => (s.id === streamId ? { ...s, frozenPayout: 0 } : s)));
     addLog('FrozenPayoutClaimed', `Recovered ${amt.toFixed(4)} tUSD8 to verified ${st.payeeHandle} wallet`, 'ok', 'sandbox');
-    notify(`Recovered ${amt.toFixed(4)} tUSD8 safely!`, 'ok');
+    notify(`Recovered ${amt.toFixed(4)} tUSD8 safely.`, 'ok');
   };
 
   const handleCopCheckLogged = (status: CopStatus, handle: string, wallet: string) => {
     const blocked = status !== 'MATCH';
     addLog(
       blocked ? `CoP Alert: ${status}` : 'CoP Verified: MATCH',
-      `${handle} → ${shortAddr(wallet)}`,
+      `${handle} / ${shortAddr(wallet)}`,
       blocked ? 'blocked' : 'ok',
       'firewall'
     );
     markTourStep(1);
   };
 
+  const navItems: {
+    id: Tab;
+    label: string;
+    icon: typeof IconLedger;
+  }[] = [
+    { id: 'overview', label: '00 Overview', icon: IconLedger },
+    { id: 'cop', label: '01 Confirmation of Payee', icon: IconIdentity },
+    { id: 'escrow', label: '02 Escrow & EIP-3009', icon: IconLock },
+    { id: 'auditor', label: '03 AI Firewall', icon: IconAudit },
+    { id: 'stream', label: '04 Payroll & Vesting', icon: IconStream },
+  ];
+
   return (
-    <div className="min-h-screen text-slate-100">
-      {/* Sticky Glass Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#050811]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
+    <div className="flex min-h-screen flex-col bg-paper text-ink">
+      {/* Flat Architectural Masthead Header */}
+      <header className="sticky top-0 z-30 border-b border-rule bg-surface">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 via-cyan-400 to-emerald-400 text-slate-950 shadow-lg shadow-sky-500/25">
-              <ShieldCheck className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center bg-ink text-surface">
+              <AevumMark className="h-5 w-5" />
             </div>
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-white">
-                  Aevum<span className="text-sky-400">Pay</span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-editorial text-xl font-semibold tracking-tight text-ink">
+                  AevumPay
                 </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  QDay Aevum · 44005 · tUSD8
+                <span className="border border-clearing bg-clearingBg px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-clearing">
+                  QDay Aevum | 44005 | tUSD8
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
-                Confirmation of Payee v2 · Gasless EIP-3009 · 4-Layer AI Escrow · Cliff Vesting
+              <p className="text-[11px] text-muted">
+                Institutional Payroll Clearing, Confirmation of Payee & Scoped AI Escrow
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {account && (
-              <div className="hidden rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-1.5 font-mono text-[11px] sm:block">
-                <span className="text-slate-400">tUSD8:</span>{' '}
-                <b className="text-emerald-400">{tusd8Bal}</b>
-                <span className="mx-2 text-slate-700">|</span>
-                <span className="text-slate-400">tQDAY:</span>{' '}
-                <b className="text-sky-300">{tqdayBal}</b>
+              <div className="hidden border border-rule bg-paper px-3 py-1.5 font-mono text-[11px] text-ink sm:block">
+                <span className="text-muted">tUSD8:</span>{' '}
+                <strong className="text-clearing">{tusd8Bal}</strong>
+                <span className="mx-2 text-ruleStrong">|</span>
+                <span className="text-muted">tQDAY:</span> <strong>{tqdayBal}</strong>
               </div>
             )}
             <button
               type="button"
               onClick={syncFromChain}
-              title="Refresh live QDay Aevum RPC & contracts"
-              className="rounded-xl border border-slate-800 bg-slate-900/90 p-2 text-slate-300 transition hover:border-sky-500/50 hover:text-white"
+              title="Sync live QDay Aevum RPC state"
+              className="border border-ruleStrong bg-paper p-2 text-ink hover:border-ink hover:bg-subtle"
             >
-              <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin text-sky-400' : ''}`} />
+              <IconRefresh className={`h-4 w-4 ${syncing ? 'animate-spin text-clearing' : ''}`} />
             </button>
             <button
               type="button"
               onClick={connectWallet}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-lg shadow-sky-500/20 transition hover:brightness-110"
+              className="inline-flex items-center gap-2 bg-ink px-4 py-2 text-xs font-semibold text-surface hover:bg-[#2c2c28]"
             >
-              <Wallet className="h-4 w-4" />
+              <IconWallet className="h-4 w-4" />
               {account ? `${shortAddr(account)} (${chainId ?? 44005})` : 'Connect QDay Wallet'}
             </button>
           </div>
         </div>
 
-        {/* Navigation Bar */}
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 pb-3 sm:px-6">
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                { id: 'overview', label: 'Overview & Demo Tour', icon: LayoutDashboard },
-                { id: 'cop', label: '1. Confirmation of Payee', icon: UserCheck },
-                { id: 'escrow', label: '2. Escrow & EIP-3009', icon: Lock },
-                { id: 'auditor', label: '3. 4-Layer AI Firewall', icon: Bot },
-                { id: 'stream', label: '4. Payroll, Cliff & Batch', icon: Zap },
-              ] as const
-            ).map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/45 shadow-inner shadow-sky-500/10'
-                      : 'bg-slate-900/55 text-slate-400 hover:bg-slate-800/80 hover:text-slate-100'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
+        {/* Sharp Architectural Underline Tab Bar */}
+        <div className="border-t border-rule bg-paper">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
+            <nav className="flex flex-wrap" aria-label="Primary modules">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateTab(item.id)}
+                    className={`inline-flex items-center gap-1.5 border-b-2 px-3.5 py-2.5 font-mono text-[11px] font-medium ${
+                      active
+                        ? 'border-ink bg-surface text-ink'
+                        : 'border-transparent text-muted hover:text-ink'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
 
-          <span className="font-mono text-[11px] text-slate-400">
-            Mode:{' '}
-            <b className={liveContractsConfigured ? 'text-emerald-400' : 'text-amber-300'}>
-              {liveContractsConfigured ? 'LIVE TESTNET CONTRACTS' : 'INTERACTIVE SANDBOX'}
-            </b>
-          </span>
+            <span className="py-2 font-mono text-[10px] uppercase tracking-wider text-muted">
+              Status:{' '}
+              <strong className={liveContractsConfigured ? 'text-clearing' : 'text-warn'}>
+                {liveContractsConfigured ? 'LIVE TESTNET' : 'SANDBOX'}
+              </strong>
+            </span>
+          </div>
         </div>
       </header>
 
-      {/* Main Layout */}
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
+      {/* Main Content + Right Audit Ledger */}
+      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-8">
           {toast && (
             <div
-              className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
+              className={`flex items-center justify-between border px-4 py-2.5 text-xs ${
                 toast.tone === 'err'
-                  ? 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+                  ? 'border-danger bg-dangerBg text-danger'
                   : toast.tone === 'ok'
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                    : 'border-sky-500/40 bg-sky-500/10 text-sky-200'
+                    ? 'border-clearing bg-clearingBg text-clearing'
+                    : 'border-ink bg-surface text-ink'
               }`}
             >
-              <span>{toast.msg}</span>
+              <span className="font-medium">{toast.msg}</span>
               <button
                 type="button"
                 onClick={() => setToast(null)}
-                className="ml-3 text-[11px] opacity-70 hover:opacity-100"
+                aria-label="Dismiss message"
+                className="ml-3 p-0.5 text-current hover:opacity-70"
               >
-                ✕
+                <IconClose className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
@@ -1757,9 +1773,10 @@ export default function App() {
               streams={streams}
               threatsBlocked={threatsBlocked}
               health={health}
+              loading={initialLoading}
               liveMode={liveContractsConfigured}
               completedTourSteps={completedTourSteps}
-              onNavigate={setTab}
+              onNavigate={navigateTab}
             />
           )}
 
@@ -1767,6 +1784,7 @@ export default function App() {
             <CopTab
               payees={payees}
               account={account}
+              loading={initialLoading}
               liveMode={liveContractsConfigured}
               relayerAvailable={Boolean(health?.relayerConfigured)}
               onRegisterPayee={handleRegisterPayee}
@@ -1781,6 +1799,7 @@ export default function App() {
               agreements={agreements}
               payees={payees}
               account={account}
+              loading={initialLoading}
               globalKillSwitchCount={globalKillSwitchCount}
               onCreateAgreement={handleCreateAgreement}
               onReleaseMilestone={handleReleaseMilestone}
@@ -1806,6 +1825,7 @@ export default function App() {
             <StreamTab
               streams={streams}
               payees={payees}
+              loading={initialLoading}
               onCreateStream={handleCreateStream}
               onCreateBatchStreams={handleCreateBatchStreams}
               onClaimStream={handleClaimStream}
@@ -1815,70 +1835,116 @@ export default function App() {
           )}
         </div>
 
-        {/* Right Sidebar: Live On-Chain Audit Trail */}
-        <aside className="glass-card h-fit rounded-2xl p-5 lg:sticky lg:top-32 lg:col-span-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-white">
-              <Activity className="h-4 w-4 text-sky-400" />
-              Live On-Chain Audit Trail
+        {/* Right Column: Live On-Chain Audit Ledger */}
+        <aside className="ledger-panel h-fit lg:sticky lg:top-28 lg:col-span-4">
+          <div className="flex items-center justify-between border-b border-rule px-4 py-3.5">
+            <h3 className="font-editorial text-lg font-medium text-ink">
+              On-Chain Audit Ledger
             </h3>
             <a
               href={EXPLORER_BASE}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-400 hover:underline"
+              className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-clearing hover:underline"
             >
-              Explorer <ExternalLink className="h-3 w-3" />
+              Explorer
+              <IconExternal className="h-3 w-3" />
             </a>
           </div>
 
-          <div className="max-h-[560px] space-y-2.5 overflow-y-auto pr-1">
-            {logs.map((entry) => (
-              <div
-                key={entry.id}
-                className={`rounded-xl border p-3 text-xs transition ${
-                  entry.status === 'blocked'
-                    ? 'border-rose-500/35 bg-rose-500/10'
-                    : entry.status === 'info'
-                      ? 'border-sky-500/25 bg-sky-500/5'
-                      : 'border-slate-800/90 bg-slate-950/65'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`font-bold ${
-                      entry.status === 'blocked'
-                        ? 'text-rose-300'
-                        : entry.status === 'info'
-                          ? 'text-sky-300'
-                          : 'text-emerald-300'
-                    }`}
-                  >
-                    {entry.action}
-                  </span>
-                  <span className="shrink-0 font-mono text-[10px] text-slate-500">{entry.time}</span>
+          {initialLoading ? (
+            <div className="divide-y divide-rule">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="space-y-2 p-4">
+                  <div className="skeleton-bar h-3 w-36" />
+                  <div className="skeleton-bar h-2.5 w-full" />
                 </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-300">{entry.detail}</p>
-                <div className="mt-1.5 flex items-center justify-between">
-                  <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[9px] uppercase text-slate-400">
-                    {entry.source}
-                  </span>
-                  {entry.txHash && (
-                    <a
-                      href={txLink(entry.txHash)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-[10px] text-sky-400 hover:underline"
+              ))}
+            </div>
+          ) : (
+            <div className="max-h-[580px] divide-y divide-rule overflow-y-auto">
+              {logs.map((entry) => (
+                <div
+                  key={entry.id}
+                  className={`px-4 py-3 text-xs ${
+                    entry.status === 'blocked' ? 'bg-dangerBg' : 'bg-surface'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      className={`font-mono text-[11px] font-semibold ${
+                        entry.status === 'blocked'
+                          ? 'text-danger'
+                          : entry.status === 'info'
+                            ? 'text-ink'
+                            : 'text-clearing'
+                      }`}
                     >
-                      tx: {entry.txHash.slice(0, 12)}… <ExternalLink className="h-2.5 w-2.5" />
-                    </a>
-                  )}
+                      {entry.action}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] text-faint">{entry.time}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted">{entry.detail}</p>
+                  <div className="mt-1.5 flex items-center justify-between">
+                    <span className="border border-rule bg-paper px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">
+                      {entry.source}
+                    </span>
+                    {entry.txHash && (
+                      <a
+                        href={txLink(entry.txHash)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-mono text-[10px] text-clearing hover:underline"
+                      >
+                        tx {entry.txHash.slice(0, 12)}...
+                        <IconExternal className="h-2.5 w-2.5" />
+                      </a>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </aside>
       </main>
+
+      {/* Editorial Footer with Terms of Use (Offer) & Data/Privacy Policy */}
+      <footer className="mt-8 border-t border-rule bg-surface">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 text-xs text-muted sm:px-6">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
+            <span className="font-semibold text-ink">AevumPay Clearinghouse</span>
+            <span>QDay Aevum Testnet (Chain 44005)</span>
+            <span>Shanghai EVM Verified</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setLegalDoc('terms')}
+              className="font-medium text-ink underline-offset-2 hover:underline"
+            >
+              Terms of Use (Testnet Offer)
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalDoc('privacy')}
+              className="font-medium text-ink underline-offset-2 hover:underline"
+            >
+              Privacy & Data Policy
+            </button>
+            <a
+              href={`${EXPLORER_BASE}/address/${PAYSTREAM_ADDRESS}#code`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-mono text-clearing hover:underline"
+            >
+              Verified Source
+              <IconExternal className="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+      </footer>
+
+      <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />
     </div>
   );
 }

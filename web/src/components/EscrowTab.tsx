@@ -1,23 +1,14 @@
 import { useState } from 'react';
-import {
-  AlertOctagon,
-  Clock,
-  Lock,
-  Plus,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  XCircle,
-} from 'lucide-react';
 import type { Address } from 'viem';
 import { shortAddr } from '../lib/aevum';
+import { IconPlus } from './Icons';
 import type { AgreementItem, PayeeEntry } from '../types';
 
 interface EscrowTabProps {
   agreements: AgreementItem[];
   payees: PayeeEntry[];
   account: Address | null;
+  loading: boolean;
   globalKillSwitchCount: number;
   onCreateAgreement: (input: {
     payeeHandle: string;
@@ -46,6 +37,7 @@ export function EscrowTab({
   agreements,
   payees,
   account,
+  loading,
   globalKillSwitchCount,
   onCreateAgreement,
   onReleaseMilestone,
@@ -55,18 +47,22 @@ export function EscrowTab({
   onCancelAgreement,
   onSignEip3009Preview,
 }: EscrowTabProps) {
+  const defaultHandle =
+    payees.find((p) => p.handle.toLowerCase() === '@alice.dev')?.handle ??
+    payees[0]?.handle ??
+    '@alice.dev';
   const [showCreate, setShowCreate] = useState(false);
-  const [selectedHandle, setSelectedHandle] = useState(payees[0]?.handle ?? '@alice.dev');
+  const [selectedHandle, setSelectedHandle] = useState(defaultHandle);
   const [aiAgentAddr, setAiAgentAddr] = useState<string>(
-    '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65'
+    '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95'
   );
-  const [perTxCap, setPerTxCap] = useState(1.5);
-  const [totalCap, setTotalCap] = useState(2.5);
+  const [perTxCap, setPerTxCap] = useState(0.75);
+  const [totalCap, setTotalCap] = useState(1.25);
   const [durationHours, setDurationHours] = useState(24);
   const [gaslessCreate, setGaslessCreate] = useState(true);
   const [draftMilestones, setDraftMilestones] = useState([
-    { title: 'Shanghai Contract Audit', amount: 1.0 },
-    { title: 'Relayer + Testnet E2E', amount: 2.0 },
+    { title: 'Shanghai Contract Audit', amount: 0.5 },
+    { title: 'Relayer + Testnet E2E', amount: 1.0 },
   ]);
   const [busy, setBusy] = useState(false);
 
@@ -81,7 +77,7 @@ export function EscrowTab({
         payeeHandle: selectedPayee.handle,
         payeeWallet: selectedPayee.wallet,
         milestones: draftMilestones.filter((m) => m.title.trim() && m.amount > 0),
-        aiAgent: (aiAgentAddr || account || '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65') as Address,
+        aiAgent: (aiAgentAddr || account || '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95') as Address,
         perTxCap,
         totalCap,
         durationHours,
@@ -94,16 +90,19 @@ export function EscrowTab({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Top Action Bar + Global Panic Kill-Switch */}
-      <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+    <div className="space-y-6">
+      {/* Section Masthead + Global O(1) Panic Switch */}
+      <section className="ledger-panel flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-bold text-white">
-            <Lock className="h-5 w-5 text-sky-400" />
-            Milestone Escrow &amp; Tamper-Proof EIP-3009
+          <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+            Module 02 | AevumPayStream.sol
+          </div>
+          <h2 className="font-editorial mt-1 text-2xl font-medium text-ink">
+            Milestone Escrow & Parameter-Bound EIP-3009
           </h2>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Per-tx + cumulative AI caps, parameter-bound EIP-3009 nonces, and O(1) global revocation.
+          <p className="mt-1 text-xs text-muted">
+            Every funding authorization hashes all deal terms into the EIP-3009 nonce. Per-tx and
+            cumulative AI spend caps are enforced directly in Solidity.
           </p>
         </div>
 
@@ -111,78 +110,83 @@ export function EscrowTab({
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-sky-400"
+            className="inline-flex items-center gap-1.5 bg-ink px-3.5 py-2 text-xs font-semibold text-surface hover:bg-[#2c2c28]"
           >
-            <Plus className="h-3.5 w-3.5" />
-            {showCreate ? 'Close Builder' : 'New Escrow Agreement'}
+            <IconPlus className="h-3.5 w-3.5" />
+            {showCreate ? 'Close Builder' : 'New Escrow'}
           </button>
           <button
             type="button"
             onClick={onRevokeAllAgents}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2 text-xs font-bold text-rose-200 transition hover:bg-rose-500/25"
+            className="border border-danger bg-dangerBg px-3.5 py-2 font-mono text-xs font-semibold text-danger hover:bg-[#edd7d7]"
           >
-            <AlertOctagon className="h-3.5 w-3.5 text-rose-400" />
             Global Panic Switch (O(1))
-            {globalKillSwitchCount > 0 && (
-              <span className="rounded bg-rose-500/30 px-1.5 py-0.5 font-mono text-[10px]">
-                nonce #{globalKillSwitchCount}
-              </span>
-            )}
+            {globalKillSwitchCount > 0 ? ` [nonce ${globalKillSwitchCount}]` : ''}
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* Create New Agreement Drawer */}
+      {/* Create Escrow Drawer */}
       {showCreate && (
-        <div className="glass-card rounded-2xl border-sky-500/40 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-white">Create CoP-Verified Milestone Escrow</h3>
-            <button
-              type="button"
-              onClick={() => setGaslessCreate((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                gaslessCreate
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                  : 'border-slate-700 bg-slate-900 text-slate-300'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {gaslessCreate ? 'Gasless EIP-3009 (0 tQDAY)' : 'Standard Approve + Fund'}
-            </button>
+        <section className="ledger-panel border-ink p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3.5">
+            <h3 className="font-editorial text-lg font-medium text-ink">
+              Create CoP-Verified Milestone Escrow
+            </h3>
+            <div className="flex border border-rule bg-paper">
+              <button
+                type="button"
+                onClick={() => setGaslessCreate(true)}
+                className={`px-3 py-1 font-mono text-[11px] font-medium ${
+                  gaslessCreate ? 'bg-ink text-surface' : 'text-muted hover:text-ink'
+                }`}
+              >
+                EIP-3009 (0 Gas)
+              </button>
+              <button
+                type="button"
+                onClick={() => setGaslessCreate(false)}
+                className={`px-3 py-1 font-mono text-[11px] font-medium ${
+                  !gaslessCreate ? 'bg-ink text-surface' : 'text-muted hover:text-ink'
+                }`}
+              >
+                Standard Approve
+              </button>
+            </div>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-[11px] font-semibold text-slate-400">
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
                 Verified Payee (CoP Registry)
               </label>
               <select
                 value={selectedHandle}
                 onChange={(e) => setSelectedHandle(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-sky-400 focus:outline-none"
+                className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink focus:border-ink focus:outline-none"
               >
                 {payees.map((p) => (
                   <option key={p.handle} value={p.handle}>
-                    {p.handle} ({shortAddr(p.wallet)}) — {p.active ? 'VERIFIED' : 'REVOKED'}
+                    {p.handle} ({shortAddr(p.wallet)}) [{p.active ? 'VERIFIED' : 'REVOKED'}]
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-slate-400">
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
                 Scoped AI Agent Address
               </label>
               <input
                 value={aiAgentAddr}
                 onChange={(e) => setAiAgentAddr(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white focus:border-sky-400 focus:outline-none"
+                className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink focus:border-ink focus:outline-none"
               />
             </div>
           </div>
 
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="text-[11px] font-semibold text-slate-400">
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
                 AI Per-Tx Cap (tUSD8)
               </label>
               <input
@@ -191,12 +195,12 @@ export function EscrowTab({
                 min="0"
                 value={perTxCap}
                 onChange={(e) => setPerTxCap(parseFloat(e.target.value) || 0)}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300"
+                className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink"
               />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-slate-400">
-                AI Cumulative Total Cap (tUSD8)
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
+                AI Cumulative Cap (tUSD8)
               </label>
               <input
                 type="number"
@@ -204,34 +208,39 @@ export function EscrowTab({
                 min="0"
                 value={totalCap}
                 onChange={(e) => setTotalCap(parseFloat(e.target.value) || 0)}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300"
+                className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink"
               />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-slate-400">
-                AI Session Expiry (Hours)
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
+                Session Expiry (Hours)
               </label>
               <input
                 type="number"
                 min="1"
                 value={durationHours}
                 onChange={(e) => setDurationHours(parseInt(e.target.value, 10) || 1)}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white"
+                className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink"
               />
             </div>
           </div>
 
           <div className="mt-4 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-300">Milestones</span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                Milestone Schedule
+              </span>
               <button
                 type="button"
                 onClick={() =>
-                  setDraftMilestones((m) => [...m, { title: `Milestone #${m.length + 1}`, amount: 0.5 }])
+                  setDraftMilestones((m) => [
+                    ...m,
+                    { title: `Milestone #${m.length + 1}`, amount: 0.5 },
+                  ])
                 }
-                className="text-[11px] font-semibold text-sky-400 hover:underline"
+                className="font-mono text-[11px] font-medium text-clearing underline-offset-2 hover:underline"
               >
-                + Add Milestone
+                + Add Row
               </button>
             </div>
             {draftMilestones.map((ms, i) => (
@@ -243,7 +252,7 @@ export function EscrowTab({
                       prev.map((x, idx) => (idx === i ? { ...x, title: e.target.value } : x))
                     )
                   }
-                  className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                  className="flex-1 border border-ruleStrong bg-paper px-3 py-2 text-xs text-ink"
                 />
                 <input
                   type="number"
@@ -257,28 +266,27 @@ export function EscrowTab({
                       )
                     )
                   }
-                  className="w-28 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-emerald-300"
+                  className="w-28 border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink"
                 />
                 {draftMilestones.length > 1 && (
                   <button
                     type="button"
                     onClick={() => setDraftMilestones((prev) => prev.filter((_, idx) => idx !== i))}
-                    className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300"
+                    className="border border-rule px-2.5 py-2 font-mono text-[11px] text-muted hover:border-danger hover:text-danger"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    Remove
                   </button>
                 )}
               </div>
             ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
-            <div className="text-xs text-slate-300">
-              Total Escrow Lock:{' '}
-              <b className="font-mono text-emerald-400">{draftTotal.toFixed(2)} tUSD8</b>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
+            <div className="font-mono text-xs text-ink">
+              Total Escrow Lock: <strong>{draftTotal.toFixed(2)} tUSD8</strong>
               {selectedPayee && !selectedPayee.active && (
-                <span className="ml-2 font-semibold text-rose-400">
-                  (Warning: Payee is REVOKED — contract will revert!)
+                <span className="ml-2 text-danger">
+                  (Payee is REVOKED: contract will revert)
                 </span>
               )}
             </div>
@@ -286,244 +294,259 @@ export function EscrowTab({
               type="button"
               disabled={busy || draftTotal <= 0}
               onClick={handleSubmitCreate}
-              className="rounded-xl bg-gradient-to-r from-sky-500 to-emerald-400 px-4 py-2 text-xs font-extrabold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
+              className="bg-clearing px-4 py-2 text-xs font-semibold text-surface hover:bg-[#083c2c] disabled:opacity-50"
             >
               {busy
-                ? 'Submitting…'
+                ? 'Submitting...'
                 : gaslessCreate
-                  ? `⚡ Sign EIP-3009 & Fund (${draftTotal.toFixed(2)} tUSD8)`
+                  ? `Sign EIP-3009 & Fund (${draftTotal.toFixed(2)} tUSD8)`
                   : `Approve & Fund (${draftTotal.toFixed(2)} tUSD8)`}
             </button>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Active Agreements List */}
-      {agreements.map((ag) => {
-        const payeeProfile = payees.find(
-          (p) => p.handle.toLowerCase() === ag.payeeHandle.toLowerCase()
-        );
-        const payeeRevoked = payeeProfile ? !payeeProfile.active : false;
-        const budgetPct =
-          ag.agentTotalCap > 0 ? Math.min(100, (ag.agentSpent / ag.agentTotalCap) * 100) : 100;
-        const remainingAgentBudget = Math.max(0, ag.agentTotalCap - ag.agentSpent);
+      {/* Agreements List or Skeleton */}
+      {loading ? (
+        <div className="ledger-panel p-5 space-y-4">
+          <div className="skeleton-bar h-5 w-52" />
+          <div className="skeleton-bar h-16 w-full" />
+          <div className="skeleton-bar h-12 w-full" />
+        </div>
+      ) : (
+        agreements.map((ag) => {
+          const payeeProfile = payees.find(
+            (p) => p.handle.toLowerCase() === ag.payeeHandle.toLowerCase()
+          );
+          const payeeRevoked = payeeProfile ? !payeeProfile.active : false;
+          const budgetPct =
+            ag.agentTotalCap > 0 ? Math.min(100, (ag.agentSpent / ag.agentTotalCap) * 100) : 100;
+          const remainingAgentBudget = Math.max(0, ag.agentTotalCap - ag.agentSpent);
 
-        return (
-          <div key={ag.id} className="glass-card rounded-2xl p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-bold text-white">
-                    Agreement #{ag.id} · <span className="font-mono text-sky-300">{ag.payeeHandle}</span>
-                  </h3>
-                  {ag.gasless && (
-                    <span className="rounded-md bg-indigo-500/20 px-2 py-0.5 text-[10px] font-bold text-indigo-300">
-                      ⚡ EIP-3009 Gasless
-                    </span>
-                  )}
-                  {ag.cancelled ? (
-                    <span className="rounded-md bg-slate-700/80 px-2 py-0.5 text-[10px] font-bold text-slate-300">
-                      CANCELLED
-                    </span>
-                  ) : payeeRevoked ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300">
-                      <ShieldAlert className="h-3 w-3" /> PAYEE REVOKED · FROZEN
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                      <ShieldCheck className="h-3 w-3" /> CoP Verified
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 font-mono text-[11px] text-slate-400">
-                  Funded: <b className="text-white">{ag.totalFunded.toFixed(2)} tUSD8</b> · Released:{' '}
-                  <b className="text-emerald-400">{ag.totalReleased.toFixed(2)} tUSD8</b> · Payee:{' '}
-                  {shortAddr(ag.payee)}
-                </p>
-              </div>
-
-              {!ag.cancelled && (
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      ag.agentRevoked
-                        ? onUpdateGuard(ag.id, ag.agentPerTxCap, ag.agentTotalCap, false)
-                        : onRevokeAgent(ag.id)
-                    }
-                    className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                      ag.agentRevoked
-                        ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                        : 'border border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
-                    }`}
-                  >
-                    {ag.agentRevoked ? 'Re-enable Agent (updateAgentGuard)' : '🛑 1-Tx Revoke Agent'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onCancelAgreement(ag.id)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:border-rose-500/40 hover:text-rose-300"
-                  >
-                    <XCircle className="h-3.5 w-3.5" /> Cancel &amp; Refund
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Scoped AI Guardrail Panel */}
-            <div className="mt-4 rounded-xl border border-slate-800/90 bg-slate-950/60 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-200">On-Chain AI Agent Guardrails</span>
-                  <span
-                    className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                      ag.agentRevoked
-                        ? 'bg-rose-500/20 text-rose-300'
-                        : 'bg-emerald-500/20 text-emerald-300'
-                    }`}
-                  >
-                    {ag.agentRevoked ? 'REVOKED' : 'ACTIVE'}
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
-                  <Clock className="h-3 w-3 text-sky-400" />
-                  Expires {new Date(ag.agentExpiresAt * 1000).toLocaleTimeString()}
-                </span>
-              </div>
-
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          return (
+            <article key={ag.id} className="ledger-panel">
+              {/* Agreement Header */}
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule px-5 py-4">
                 <div>
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-slate-400">Per-Tx Cap Slider</span>
-                    <span className="font-mono font-bold text-sky-300">
-                      {ag.agentPerTxCap.toFixed(2)} tUSD8 / tx
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.5}
-                    max={Math.max(4.0, ag.totalFunded)}
-                    step={0.25}
-                    disabled={ag.cancelled}
-                    value={ag.agentPerTxCap}
-                    onChange={(e) =>
-                      onUpdateGuard(ag.id, parseFloat(e.target.value), ag.agentTotalCap, ag.agentRevoked)
-                    }
-                    className="mt-1.5 w-full accent-sky-400"
-                  />
-                </div>
-                <div>
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-slate-400">Cumulative AI Spend Budget</span>
-                    <span className="font-mono font-bold text-emerald-300">
-                      {ag.agentSpent.toFixed(2)} / {ag.agentTotalCap.toFixed(2)} tUSD8
-                    </span>
-                  </div>
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all"
-                      style={{ width: `${budgetPct}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Milestones */}
-            <div className="mt-4 space-y-2.5">
-              {ag.milestones.map((ms) => {
-                const overPerTx = ms.amount > ag.agentPerTxCap;
-                const overTotal = ms.amount > remainingAgentBudget;
-                return (
-                  <div
-                    key={ms.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-slate-900/55 p-3.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-white">
-                          #{ms.id + 1} · {ms.title}
-                        </span>
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                            ms.status === 'RELEASED'
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : ms.status === 'CANCELLED'
-                                ? 'bg-slate-700 text-slate-400'
-                                : 'bg-amber-500/20 text-amber-300'
-                          }`}
-                        >
-                          {ms.status}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                        <span className="font-mono font-bold text-white">
-                          {ms.amount.toFixed(2)} tUSD8
-                        </span>
-                        {ms.status !== 'RELEASED' && ms.status !== 'CANCELLED' && (
-                          <>
-                            {overPerTx && (
-                              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                                Exceeds Per-Tx Cap → Employer Required
-                              </span>
-                            )}
-                            {!overPerTx && overTotal && (
-                              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                                Exceeds Remaining Cumulative Cap
-                              </span>
-                            )}
-                          </>
-                        )}
-                        {ms.auditReportHash && ms.auditReportHash !== '0x' && (
-                          <span className="font-mono text-[10px] text-sky-400">
-                            auditHash: {ms.auditReportHash.slice(0, 12)}…
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {!ag.cancelled && ms.status !== 'RELEASED' && ms.status !== 'CANCELLED' && (
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onReleaseMilestone(ag.id, ms.id, true)}
-                          className="rounded-xl border border-sky-500/35 bg-sky-500/15 px-3 py-1.5 text-xs font-bold text-sky-300 transition hover:bg-sky-500/25"
-                        >
-                          Release via AI Agent
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onReleaseMilestone(ag.id, ms.id, false)}
-                          className="rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-400"
-                        >
-                          Employer Approve
-                        </button>
-                      </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-editorial text-xl font-medium text-ink">
+                      Agreement #{ag.id}: <span className="font-mono text-base">{ag.payeeHandle}</span>
+                    </h3>
+                    {ag.gasless && (
+                      <span className="border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink">
+                        EIP-3009 GASLESS
+                      </span>
+                    )}
+                    {ag.cancelled ? (
+                      <span className="border border-rule bg-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted">
+                        CANCELLED
+                      </span>
+                    ) : payeeRevoked ? (
+                      <span className="border border-danger bg-dangerBg px-1.5 py-0.5 font-mono text-[10px] font-semibold text-danger">
+                        PAYEE REVOKED / FROZEN
+                      </span>
+                    ) : (
+                      <span className="border border-clearing bg-clearingBg px-1.5 py-0.5 font-mono text-[10px] font-semibold text-clearing">
+                        COP VERIFIED
+                      </span>
                     )}
                   </div>
-                );
-              })}
-            </div>
+                  <div className="mt-1 font-mono text-[11px] text-muted">
+                    Funded: <span className="text-ink">{ag.totalFunded.toFixed(2)} tUSD8</span> |
+                    Released:{' '}
+                    <span className="text-clearing">{ag.totalReleased.toFixed(2)} tUSD8</span> |
+                    Payee: {shortAddr(ag.payee)}
+                  </div>
+                </div>
 
-            {/* Parameter-Bound EIP-3009 Signature Inspector */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3.5">
-              <div className="text-[11px] text-slate-400">
-                Inspect live parameter-bound EIP-712 <code className="text-sky-300">tUSD8</code>{' '}
-                <code className="text-sky-300">ReceiveWithAuthorization</code> signature (relayer
-                substitution impossible)
+                {!ag.cancelled && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        ag.agentRevoked
+                          ? onUpdateGuard(ag.id, ag.agentPerTxCap, ag.agentTotalCap, false)
+                          : onRevokeAgent(ag.id)
+                      }
+                      className={`border px-3 py-1.5 font-mono text-[11px] font-semibold ${
+                        ag.agentRevoked
+                          ? 'border-clearing bg-clearingBg text-clearing hover:bg-[#d8e8e2]'
+                          : 'border-danger bg-dangerBg text-danger hover:bg-[#edd7d7]'
+                      }`}
+                    >
+                      {ag.agentRevoked ? 'Re-enable Agent' : '1-Tx Revoke Agent'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCancelAgreement(ag.id)}
+                      className="border border-ruleStrong bg-paper px-3 py-1.5 font-mono text-[11px] text-ink hover:border-danger hover:text-danger"
+                    >
+                      Cancel & Refund
+                    </button>
+                  </div>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => onSignEip3009Preview(ag)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/90 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-indigo-400"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Sign EIP-3009 Authorization
-              </button>
-            </div>
-          </div>
-        );
-      })}
+
+              {/* Guardrail Controls Row */}
+              <div className="border-b border-rule bg-paper px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
+                      On-Chain AI Guardrails
+                    </span>
+                    <span
+                      className={`border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                        ag.agentRevoked
+                          ? 'border-danger bg-dangerBg text-danger'
+                          : 'border-clearing bg-clearingBg text-clearing'
+                      }`}
+                    >
+                      {ag.agentRevoked ? 'REVOKED' : 'ACTIVE'}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] text-muted">
+                    Session expires: {new Date(ag.agentExpiresAt * 1000).toLocaleDateString()}
+                  </span>
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-muted">Per-Tx Cap</span>
+                      <span className="font-semibold text-ink">
+                        {ag.agentPerTxCap.toFixed(2)} tUSD8 / tx
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.25}
+                      max={Math.max(3.0, ag.totalFunded)}
+                      step={0.25}
+                      disabled={ag.cancelled}
+                      value={ag.agentPerTxCap}
+                      onChange={(e) =>
+                        onUpdateGuard(
+                          ag.id,
+                          parseFloat(e.target.value),
+                          ag.agentTotalCap,
+                          ag.agentRevoked
+                        )
+                      }
+                      className="mt-1.5 w-full"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between font-mono text-[11px]">
+                      <span className="text-muted">Cumulative AI Budget</span>
+                      <span className="font-semibold text-clearing">
+                        {ag.agentSpent.toFixed(2)} / {ag.agentTotalCap.toFixed(2)} tUSD8
+                      </span>
+                    </div>
+                    <div className="mt-2.5 h-2 w-full border border-rule bg-surface">
+                      <div
+                        className="h-full bg-clearing transition-all"
+                        style={{ width: `${budgetPct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Milestone Ledger Rows */}
+              <div className="divide-y divide-rule">
+                {ag.milestones.map((ms) => {
+                  const overPerTx = ms.amount > ag.agentPerTxCap;
+                  const overTotal = ms.amount > remainingAgentBudget;
+                  return (
+                    <div
+                      key={ms.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs text-faint">0{ms.id + 1}</span>
+                          <span className="text-sm font-semibold text-ink">{ms.title}</span>
+                          <span
+                            className={`border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                              ms.status === 'RELEASED'
+                                ? 'border-clearing bg-clearingBg text-clearing'
+                                : ms.status === 'CANCELLED'
+                                  ? 'border-rule bg-subtle text-muted'
+                                  : 'border-warn bg-warnBg text-warn'
+                            }`}
+                          >
+                            {ms.status}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted">
+                          <strong className="text-ink">{ms.amount.toFixed(2)} tUSD8</strong>
+                          {ms.status !== 'RELEASED' && ms.status !== 'CANCELLED' && (
+                            <>
+                              {overPerTx && (
+                                <span className="text-warn">
+                                  [Exceeds per-tx cap: Employer required]
+                                </span>
+                              )}
+                              {!overPerTx && overTotal && (
+                                <span className="text-warn">
+                                  [Exceeds remaining cumulative cap]
+                                </span>
+                              )}
+                            </>
+                          )}
+                          {ms.auditReportHash &&
+                            ms.auditReportHash !== '0x' &&
+                            ms.auditReportHash !==
+                              '0x0000000000000000000000000000000000000000000000000000000000000000' && (
+                              <span className="text-clearing">
+                                auditHash: {ms.auditReportHash.slice(0, 12)}...
+                              </span>
+                            )}
+                        </div>
+                      </div>
+
+                      {!ag.cancelled && ms.status !== 'RELEASED' && ms.status !== 'CANCELLED' && (
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onReleaseMilestone(ag.id, ms.id, true)}
+                            className="border border-ink bg-paper px-3 py-1.5 font-mono text-[11px] font-medium text-ink hover:bg-subtle"
+                          >
+                            Release via AI Agent
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onReleaseMilestone(ag.id, ms.id, false)}
+                            className="bg-clearing px-3 py-1.5 font-mono text-[11px] font-semibold text-surface hover:bg-[#083c2c]"
+                          >
+                            Employer Approve
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Footer EIP-3009 Inspector */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule bg-paper px-5 py-3">
+                <span className="text-[11px] text-muted">
+                  Inspect live EIP-712 <code className="font-mono text-ink">tUSD8</code>{' '}
+                  <code className="font-mono text-ink">ReceiveWithAuthorization</code> bound to full
+                  agreement terms.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSignEip3009Preview(ag)}
+                  className="border border-ruleStrong bg-surface px-3 py-1.5 font-mono text-[11px] font-medium text-ink hover:border-ink hover:bg-subtle"
+                >
+                  Sign EIP-3009 Authorization
+                </button>
+              </div>
+            </article>
+          );
+        })
+      )}
     </div>
   );
 }
