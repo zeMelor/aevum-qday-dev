@@ -140,3 +140,12 @@ export function IconBell(props: IconProps) {
     </svg>
   );
 }
+
+export function IconSlash(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" {...props}>
+      <circle cx="10" cy="10" r="6.8" />
+      <path d="M5.3 14.7L14.7 5.3" />
+    </svg>
+  );
+}

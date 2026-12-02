@@ -1711,7 +1711,7 @@ export default function App() {
             </span>
           </div>
           <div className="mt-1 font-mono text-[10px]">
-            {health?.latestBlock ? `Block #${Number(health.latestBlock).toLocaleString()}` : 'Syncing RPC...'}
+            {health?.latestBlock ? `Block #${Number(health.latestBlock).toLocaleString('en-US')}` : 'Syncing RPC...'}
           </div>
           <div className="mt-3 flex items-center gap-3 text-[11px]">
             <button

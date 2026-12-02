@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import type { Address } from 'viem';
-import { shortAddr } from '../lib/aevum';
-import { IconPlus } from './Icons';
+import { addrLink, shortAddr } from '../lib/aevum';
+import { IconExternal, IconPlus, IconSlash } from './Icons';
 import type { AgreementItem, PayeeEntry } from '../types';
+
+function initials(handle: string): string {
+  const c = handle.replace(/^@/, '');
+  const parts = c.split(/[._-]/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return c.slice(0, 2).toUpperCase();
+}
 
 interface EscrowTabProps {
   agreements: AgreementItem[];
@@ -108,8 +115,11 @@ export function EscrowTab({
         <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-ink">Escrow</h1>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={onRevokeAllAgents} className="m-btn-danger">
-            Revoke all agents
-            {globalKillSwitchCount > 0 ? ` (${globalKillSwitchCount})` : ''}
+            <IconSlash className="h-3.5 w-3.5" />
+            <span>
+              Revoke all agents
+              {globalKillSwitchCount > 0 ? ` (${globalKillSwitchCount})` : ''}
+            </span>
           </button>
           <button
             type="button"
@@ -297,35 +307,64 @@ export function EscrowTab({
 
           return (
             <article key={ag.id} className="m-card overflow-hidden">
-              {/* Header Row */}
-              <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h2 className="text-[15px] font-semibold text-ink">
-                      Escrow #{ag.id} · {ag.payeeHandle}
-                    </h2>
-                    <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          ag.cancelled
-                            ? 'bg-[#B4B7C5]'
-                            : payeeRevoked || ag.agentRevoked
-                              ? 'bg-danger'
-                              : 'bg-ok'
-                        }`}
-                      />
-                      {ag.cancelled
-                        ? 'Cancelled'
-                        : payeeRevoked
-                          ? 'Payee revoked'
-                          : ag.agentRevoked
-                            ? 'Agent revoked'
-                            : 'Active'}
-                    </span>
-                  </div>
-                  <div className="mt-1 font-mono text-[12px] text-muted">
-                    {ag.totalFunded.toFixed(2)} tUSD8 locked · {ag.totalReleased.toFixed(2)} released ·{' '}
-                    {shortAddr(ag.payee)}
+              {/* Header Row with Monogram & Structured Key-Value Metadata */}
+              <div className="flex flex-wrap items-start justify-between gap-4 px-6 py-5">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-soft font-mono text-[11px] font-medium text-ink">
+                    {initials(ag.payeeHandle)}
+                  </span>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+                        {ag.payeeHandle}
+                      </h2>
+                      <span className="text-[12px] text-muted">Escrow #{ag.id}</span>
+                      <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            ag.cancelled
+                              ? 'bg-[#B4B7C5]'
+                              : payeeRevoked || ag.agentRevoked
+                                ? 'bg-danger'
+                                : 'bg-ok'
+                          }`}
+                        />
+                        {ag.cancelled
+                          ? 'Cancelled'
+                          : payeeRevoked
+                            ? 'Payee revoked'
+                            : ag.agentRevoked
+                              ? 'Agent revoked'
+                              : 'Active'}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-[12px]">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-muted">Locked</span>
+                        <span className="font-mono font-medium text-ink tabular-nums">
+                          {ag.totalFunded.toFixed(2)} tUSD8
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-muted">Released</span>
+                        <span className="font-mono font-medium text-ink tabular-nums">
+                          {ag.totalReleased.toFixed(2)} tUSD8
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-muted">Payee</span>
+                        <a
+                          href={addrLink(ag.payee)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-secondary hover:text-ink"
+                        >
+                          {shortAddr(ag.payee)}
+                          <IconExternal className="h-3 w-3" />
+                        </a>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -344,7 +383,8 @@ export function EscrowTab({
                           : 'm-btn-danger !h-8 !text-[12px]'
                       }
                     >
-                      {ag.agentRevoked ? 'Enable agent' : 'Revoke agent'}
+                      {!ag.agentRevoked && <IconSlash className="h-3.5 w-3.5" />}
+                      <span>{ag.agentRevoked ? 'Enable agent' : 'Revoke agent'}</span>
                     </button>
                     <button
                       type="button"

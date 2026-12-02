@@ -6,6 +6,7 @@ import {
   txLink,
 } from '../lib/aevum';
 import { IconExternal, IconPlus } from './Icons';
+import { TreasuryChart } from './Charts';
 import type {
   AgreementItem,
   AuditLogEntry,
@@ -62,10 +63,11 @@ export function OverviewTab({
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-ink">Treasury</h1>
-          <div className="flex items-center gap-2 font-mono text-[11px] text-muted">
+          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-[11px] text-muted tabular-nums">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
             <span>
-              QDay Aevum {health?.latestBlock ? `#${Number(health.latestBlock).toLocaleString()}` : '44005'}
+              QDay Aevum{' '}
+              {health?.latestBlock ? `#${Number(health.latestBlock).toLocaleString('en-US')}` : '44005'}
             </span>
           </div>
         </div>
@@ -148,45 +150,16 @@ export function OverviewTab({
             )}
           </div>
 
-          {/* Crisp Monochrome SVG Treasury Curve (Zero Gradients, Zero Neon) */}
-          <div className="mt-6">
+          {/* Full-width interactive Mercury-grade Treasury Chart */}
+          <div className="mt-5">
             {loading ? (
-              <div className="skeleton-bar h-[150px] w-full" />
+              <div className="skeleton-bar h-[196px] w-full" />
             ) : (
-              <div>
-                <svg
-                  viewBox="0 0 520 150"
-                  className="h-[150px] w-full overflow-visible"
-                  role="img"
-                  aria-label="Locked treasury trajectory"
-                >
-                  {/* Subtle horizontal grid rules */}
-                  <line x1="0" y1="25" x2="520" y2="25" stroke="#F0F1F5" strokeWidth="1" />
-                  <line x1="0" y1="75" x2="520" y2="75" stroke="#F0F1F5" strokeWidth="1" />
-                  <line x1="0" y1="125" x2="520" y2="125" stroke="#E8E9EF" strokeWidth="1" />
-
-                  {/* Flat subtle area fill (no gradient) */}
-                  <path
-                    d="M0 125 L0 112 L75 112 L130 78 L210 78 L275 44 L360 46 L440 52 L520 58 L520 125 Z"
-                    fill="#14151A"
-                    fillOpacity="0.04"
-                  />
-                  {/* Crisp monochrome trajectory line */}
-                  <path
-                    d="M0 112 L75 112 L130 78 L210 78 L275 44 L360 46 L440 52 L520 58"
-                    fill="none"
-                    stroke="#14151A"
-                    strokeWidth="1.75"
-                  />
-                  {/* Live current marker */}
-                  <circle cx="275" cy="44" r="3.5" fill="#14151A" />
-                </svg>
-                <div className="mt-1 flex justify-between font-mono text-[11px] text-muted">
-                  <span>Deploy #4678758</span>
-                  <span>Live Now</span>
-                  <span>+14d Vesting End</span>
-                </div>
-              </div>
+              <TreasuryChart
+                totalTvl={totalTvl}
+                lockedEscrow={lockedEscrow}
+                lockedStreams={lockedStreams}
+              />
             )}
           </div>
         </section>

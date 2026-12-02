@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Address } from 'viem';
 import { shortAddr } from '../lib/aevum';
 import { IconPlus } from './Icons';
+import { VestingChart } from './Charts';
 import type { PayeeEntry, StreamItem } from '../types';
 
 interface StreamTabProps {
@@ -480,86 +481,49 @@ export function StreamTab({
         )}
       </section>
 
-      {/* Sablier-Inspired Monochrome Vesting Curve for Selected Stream */}
+      {/* Full-Width Interactive Vesting Schedule Chart */}
       {selectedStream && selectedStats && (
         <section className="m-card p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+          <div className="flex flex-wrap items-start justify-between gap-4 pb-5">
             <div>
-              <h3 className="text-[14px] font-semibold text-ink">
-                Stream #{selectedStream.id} vesting curve · {selectedStream.payeeHandle}
+              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+                Vesting schedule · {selectedStream.payeeHandle}
+                <span className="ml-2 text-[12px] font-normal text-muted">
+                  Stream #{selectedStream.id}
+                </span>
               </h3>
-              <div className="mt-0.5 font-mono text-[12px] text-muted">
-                +{selectedStats.ratePerSec.toFixed(6)} tUSD8/sec · Settled{' '}
-                {selectedStream.claimedAmount.toFixed(6)} / {selectedStream.totalAmount.toFixed(2)}{' '}
-                tUSD8
-              </div>
-            </div>
-            <span className="font-mono text-[12px] text-secondary">
-              Cliff {Math.round(selectedStats.cliffPctLocal)}%
-            </span>
-          </div>
-
-          {(() => {
-            const cliffX = Math.max(0, Math.min(520, (selectedStats.cliffPctLocal / 100) * 520));
-            const cliffY = 120 - (selectedStats.cliffPctLocal / 100) * 100;
-            const nowX = Math.max(0, Math.min(520, (selectedStats.progressPct / 100) * 520));
-            const nowY =
-              selectedStats.pastCliff || selectedStream.cancelled
-                ? 120 - (selectedStats.progressPct / 100) * 100
-                : 120;
-            const curvePath =
-              cliffX > 0
-                ? `M 0 120 L ${cliffX} 120 L ${cliffX} ${cliffY} L 520 20`
-                : `M 0 120 L 520 20`;
-            const fillPath = `${curvePath} L 520 120 Z`;
-
-            return (
-              <div>
-                <svg
-                  viewBox="0 0 520 132"
-                  className="h-[140px] w-full overflow-visible"
-                  role="img"
-                  aria-label="Linear vesting curve with cliff"
-                >
-                  <line x1="0" y1="20" x2="520" y2="20" stroke="#F0F1F5" strokeWidth="1" />
-                  <line x1="0" y1="70" x2="520" y2="70" stroke="#F0F1F5" strokeWidth="1" />
-                  <line x1="0" y1="120" x2="520" y2="120" stroke="#E8E9EF" strokeWidth="1" />
-
-                  <path d={fillPath} fill="#14151A" fillOpacity="0.035" />
-                  <path d={curvePath} fill="none" stroke="#14151A" strokeWidth="1.75" />
-
-                  {cliffX > 0 && (
-                    <line
-                      x1={cliffX}
-                      y1="20"
-                      x2={cliffX}
-                      y2="120"
-                      stroke="#A7AAB8"
-                      strokeWidth="1"
-                      strokeDasharray="3 3"
-                    />
-                  )}
-
-                  <line
-                    x1={nowX}
-                    y1={nowY}
-                    x2={nowX}
-                    y2="120"
-                    stroke="#157A4B"
-                    strokeWidth="1"
-                    strokeDasharray="2 2"
-                  />
-                  <circle cx={nowX} cy={nowY} r="4" fill="#157A4B" />
-                </svg>
-
-                <div className="mt-1 flex justify-between font-mono text-[11px] text-muted">
-                  <span>Start {new Date(selectedStream.startTime * 1000).toLocaleDateString()}</span>
-                  {cliffX > 0 && <span>Cliff {Math.round(selectedStats.cliffPctLocal)}%</span>}
-                  <span>End {new Date(selectedStream.endTime * 1000).toLocaleDateString()}</span>
+              <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-[12px]">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-muted">Rate</span>
+                  <span className="font-mono font-medium text-ink tabular-nums">
+                    +{selectedStats.ratePerSec.toFixed(6)} tUSD8/s
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-muted">Settled</span>
+                  <span className="font-mono font-medium text-ink tabular-nums">
+                    {selectedStream.claimedAmount.toFixed(4)} / {selectedStream.totalAmount.toFixed(2)} tUSD8
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-muted">Cliff</span>
+                  <span className="font-mono font-medium text-ink">
+                    {Math.round(selectedStats.cliffPctLocal)}%
+                  </span>
                 </div>
               </div>
-            );
-          })()}
+            </div>
+          </div>
+
+          <VestingChart
+            totalAmount={selectedStream.totalAmount}
+            startTime={selectedStream.startTime}
+            cliffTime={selectedStream.cliffTime}
+            endTime={selectedStream.endTime}
+            progressPct={selectedStats.progressPct}
+            pastCliff={selectedStats.pastCliff}
+            cancelled={selectedStream.cancelled}
+          />
         </section>
       )}
     </div>

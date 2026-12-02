@@ -74,8 +74,9 @@
 }
 
 .m-btn-danger {
-  background-color: #FDF2F2;
-  color: #C22E2E;
+  background-color: #FFFFFF;
+  color: #4B4E5C;
+  border: 1px solid #DFE1E9;
   border-radius: 7px;
   font-size: 13px;
   font-weight: 500;
@@ -85,10 +86,12 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 .m-btn-danger:hover {
-  background-color: #FBE4E4;
+  background-color: #FEF2F2;
+  border-color: #F2B8B8;
+  color: #B42318;
 }
 
 .m-input {
