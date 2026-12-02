@@ -37,12 +37,14 @@ import { StreamTab } from './components/StreamTab';
 import {
   AevumMark,
   IconAudit,
+  IconBell,
   IconClose,
   IconExternal,
   IconIdentity,
   IconLedger,
   IconLock,
   IconRefresh,
+  IconSearch,
   IconStream,
   IconWallet,
 } from './components/Icons';
@@ -157,6 +159,7 @@ export default function App() {
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'ok' | 'err' } | null>(null);
   const [legalDoc, setLegalDoc] = useState<LegalDoc>(null);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [health, setHealth] = useState<ServerHealth | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -1649,54 +1652,27 @@ export default function App() {
     badge?: number;
     icon: typeof IconLedger;
   }[] = [
-    { id: 'overview', label: 'Overview', icon: IconLedger },
-    { id: 'cop', label: 'Payees (CoP)', badge: payees.length, icon: IconIdentity },
-    { id: 'escrow', label: 'Milestone Escrow', badge: agreements.length, icon: IconLock },
-    { id: 'auditor', label: 'AI Auditor', icon: IconAudit },
-    { id: 'stream', label: 'Payroll Streams', badge: streams.length, icon: IconStream },
+    { id: 'overview', label: 'Treasury', icon: IconLedger },
+    { id: 'cop', label: 'Payees', badge: payees.length, icon: IconIdentity },
+    { id: 'escrow', label: 'Escrow', badge: agreements.length, icon: IconLock },
+    { id: 'auditor', label: 'AI Audit', icon: IconAudit },
+    { id: 'stream', label: 'Streams', badge: streams.length, icon: IconStream },
   ];
 
-  const pageMeta: Record<Tab, { title: string; subtitle: string }> = {
-    overview: {
-      title: 'Treasury Overview',
-      subtitle: 'QDay Aevum Testnet (Chain 44005) · tUSD8 Settlement',
-    },
-    cop: {
-      title: 'Confirmation of Payee',
-      subtitle: 'On-chain handle verification, homoglyph protection & EIP-712 onboarding',
-    },
-    escrow: {
-      title: 'Milestone Escrow',
-      subtitle: 'Parameter-bound EIP-3009 escrows & scoped AI spending guardrails',
-    },
-    auditor: {
-      title: 'AI Deliverable Auditor',
-      subtitle: '4-layer prompt-injection firewall, live GitHub check & eth_call simulation',
-    },
-    stream: {
-      title: 'Payroll Streams & Vesting',
-      subtitle: 'Continuous per-second tUSD8 vesting, cliff lockouts & atomic batch CoP',
-    },
-  };
+  const verifiedCount = Object.values(completedTourSteps).filter(Boolean).length;
 
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
-      {/* Fixed Desktop Left Sidebar (Mercury / Safe / Stripe B2B Shell) */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-sidebar lg:flex">
-        <div className="flex h-14 items-center gap-2.5 border-b border-line px-4">
-          <div className="flex h-7 w-7 items-center justify-center rounded bg-ink text-white">
-            <AevumMark className="h-4 w-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold tracking-tight text-ink">AevumPay</div>
-            <div className="font-mono text-[10px] text-muted">QDay · Chain {chainId ?? 44005}</div>
-          </div>
+      {/* Mercury-Style Monochrome Left Sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-[224px] shrink-0 flex-col border-r border-hairline bg-sidebar lg:flex">
+        {/* Clean Brand Wordmark (No Boxed Icon-Square, No Tagline Bloat) */}
+        <div className="flex h-14 items-center gap-2.5 px-5">
+          <AevumMark className="h-[19px] w-[19px] text-ink" />
+          <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">AevumPay</span>
         </div>
 
-        <nav className="flex-1 space-y-0.5 p-3" aria-label="Workspace navigation">
-          <div className="px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
-            Treasury Desk
-          </div>
+        {/* Navigation Links */}
+        <nav className="flex-1 space-y-0.5 px-3 pt-2" aria-label="Workspace navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -1705,59 +1681,50 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => navigateTab(item.id)}
-                className={`flex w-full items-center justify-between rounded px-2.5 py-2 text-left text-[13px] font-medium ${
+                className={`flex h-8 w-full items-center justify-between rounded-[7px] px-2.5 text-left text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-ink ${
                   active
-                    ? 'bg-brandTint text-brand'
-                    : 'text-secondary hover:bg-subtle hover:text-ink'
+                    ? 'bg-[#EAECEF] text-ink'
+                    : 'text-secondary hover:bg-[#EFEFF4] hover:text-ink'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-ink' : 'text-muted'}`} />
                   <span>{item.label}</span>
                 </span>
                 {item.badge !== undefined && (
-                  <span
-                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
-                      active ? 'bg-panel text-brand' : 'bg-canvas text-muted'
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
+                  <span className="font-mono text-[11px] text-muted">{item.badge}</span>
                 )}
               </button>
             );
           })}
         </nav>
 
-        {/* Pinned Sidebar Status & Legal Footer */}
-        <div className="border-t border-line p-3.5 text-[11px]">
-          <div className="rounded border border-line bg-panel p-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-ink">QDay Testnet</span>
-              <span className="font-mono text-[10px] font-medium text-ok">
-                {liveContractsConfigured ? 'LIVE' : 'SANDBOX'}
-              </span>
-            </div>
-            <div className="mt-1 font-mono text-[10px] text-muted">
-              Block {health?.latestBlock ? `#${Number(health.latestBlock).toLocaleString()}` : 'syncing...'}
-            </div>
-            <div className="mt-0.5 font-mono text-[10px] text-muted">
-              Relayer {health?.relayer ? `${health.relayer.tQDAY} tQDAY` : 'standby'}
-            </div>
+        {/* Quiet Pinned Footer */}
+        <div className="border-t border-hairline px-5 py-4 text-[11px] text-muted">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-secondary">
+              <span className="h-1.5 w-1.5 rounded-full bg-ok" />
+              QDay {chainId ?? 44005}
+            </span>
+            <span className="font-mono text-[10px]">
+              {verifiedCount > 0 ? `${verifiedCount}/5` : liveContractsConfigured ? 'LIVE' : 'DEMO'}
+            </span>
           </div>
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted">
+          <div className="mt-1 font-mono text-[10px]">
+            {health?.latestBlock ? `Block #${Number(health.latestBlock).toLocaleString()}` : 'Syncing RPC...'}
+          </div>
+          <div className="mt-3 flex items-center gap-3 text-[11px]">
             <button
               type="button"
               onClick={() => setLegalDoc('terms')}
-              className="hover:text-ink hover:underline"
+              className="hover:text-ink"
             >
               Terms
             </button>
             <button
               type="button"
               onClick={() => setLegalDoc('privacy')}
-              className="hover:text-ink hover:underline"
+              className="hover:text-ink"
             >
               Privacy
             </button>
@@ -1765,77 +1732,76 @@ export default function App() {
               href={`${EXPLORER_BASE}/address/${PAYSTREAM_ADDRESS}#code`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-0.5 text-brand hover:underline"
+              className="inline-flex items-center gap-0.5 hover:text-ink"
             >
-              Explorer
+              Contracts
               <IconExternal className="h-2.5 w-2.5" />
             </a>
           </div>
         </div>
       </aside>
 
-      {/* Main Column: Compact 56px Top Utility Bar + Full-Width Workspace */}
+      {/* Right Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-line bg-panel">
-          <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              {/* Compact brand mark shown only below lg */}
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-ink text-white lg:hidden">
-                <AevumMark className="h-4 w-4" />
+        {/* Clean Minimal Mercury Topbar (Search + Utilities, Zero Redundant Page Title) */}
+        <header className="sticky top-0 z-20 border-b border-hairline bg-canvas">
+          <div className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-4 px-5 sm:px-8">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <div className="flex items-center gap-2 lg:hidden">
+                <AevumMark className="h-[18px] w-[18px] text-ink" />
+                <span className="text-[14px] font-semibold text-ink">AevumPay</span>
               </div>
-              <div className="min-w-0">
-                <h1 className="truncate text-[15px] font-semibold tracking-tight text-ink">
-                  {pageMeta[tab].title}
-                </h1>
-                <p className="hidden truncate text-[11px] text-muted sm:block">
-                  {pageMeta[tab].subtitle}
-                </p>
+
+              <div className="relative hidden max-w-xs flex-1 sm:block">
+                <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+                <input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search payees, escrows, streams"
+                  className="h-8 w-full rounded-[7px] bg-soft pl-8 pr-3 text-[13px] text-ink placeholder:text-muted focus:bg-panel focus:outline-none focus:ring-1 focus:ring-ink"
+                />
               </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
               {account && (
-                <div className="hidden rounded border border-line bg-sidebar px-2.5 py-1.5 font-mono text-[11px] text-ink md:block">
-                  <span className="text-muted">tUSD8</span>{' '}
-                  <strong className="text-ok">{tusd8Bal}</strong>
-                  <span className="mx-1.5 text-lineStrong">|</span>
-                  <span className="text-muted">tQDAY</span> <strong>{tqdayBal}</strong>
+                <div className="hidden rounded-[7px] bg-soft px-2.5 py-1 font-mono text-[11px] text-ink md:block">
+                  {tusd8Bal} tUSD8 · {tqdayBal} tQDAY
                 </div>
               )}
 
               <button
                 type="button"
                 onClick={() => setActivityOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded border border-lineStrong bg-panel px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
+                aria-label="Open activity"
+                className="m-btn-secondary !px-2.5"
               >
-                <span>Activity</span>
-                <span className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-secondary">
-                  {logs.length}
-                </span>
+                <IconBell className="h-3.5 w-3.5 text-secondary" />
+                <span className="font-mono text-[11px]">{logs.length}</span>
               </button>
 
               <button
                 type="button"
                 onClick={syncFromChain}
-                title="Refresh QDay Aevum on-chain state"
-                className="rounded border border-lineStrong bg-panel p-1.5 text-secondary hover:bg-subtle hover:text-ink"
+                title="Refresh QDay Aevum state"
+                className="m-btn-secondary !w-8 !p-0"
               >
-                <IconRefresh className={`h-4 w-4 ${syncing ? 'animate-spin text-brand' : ''}`} />
+                <IconRefresh className={`h-3.5 w-3.5 text-secondary ${syncing ? 'animate-spin text-ink' : ''}`} />
               </button>
 
               <button
                 type="button"
                 onClick={connectWallet}
-                className="inline-flex items-center gap-1.5 rounded bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937]"
+                className="m-btn-primary"
               >
                 <IconWallet className="h-3.5 w-3.5" />
-                <span>{account ? shortAddr(account) : 'Connect Wallet'}</span>
+                <span>{account ? shortAddr(account) : 'Connect wallet'}</span>
               </button>
             </div>
           </div>
 
-          {/* Mobile / Tablet Single-Line Scrollable Nav (Hidden on Desktop lg+) */}
-          <div className="flex items-center gap-1 overflow-x-auto border-t border-line bg-sidebar px-4 py-1.5 lg:hidden">
+          {/* Mobile / Tablet Single-Line Nav */}
+          <div className="flex items-center gap-1 overflow-x-auto border-t border-hairline bg-sidebar px-5 py-1.5 lg:hidden">
             {navItems.map((item) => {
               const active = tab === item.id;
               return (
@@ -1843,8 +1809,8 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => navigateTab(item.id)}
-                  className={`shrink-0 rounded px-2.5 py-1.5 text-xs font-medium ${
-                    active ? 'bg-brandTint text-brand' : 'text-secondary hover:bg-subtle'
+                  className={`shrink-0 rounded-[6px] px-2.5 py-1 text-[12px] font-medium ${
+                    active ? 'bg-[#E6E8EE] text-ink' : 'text-secondary hover:text-ink'
                   }`}
                 >
                   {item.label}
@@ -1854,16 +1820,16 @@ export default function App() {
           </div>
         </header>
 
-        {/* Main Workspace Container */}
-        <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-5 sm:px-6">
+        {/* Airy Mercury Workspace Container */}
+        <main className="mx-auto w-full max-w-[1080px] flex-1 space-y-5 px-5 py-7 sm:px-8">
           {toast && (
             <div
-              className={`flex items-center justify-between rounded border px-4 py-2.5 text-xs ${
+              className={`flex items-center justify-between rounded-[8px] px-4 py-2.5 text-[13px] ${
                 toast.tone === 'err'
-                  ? 'border-dangerBorder bg-dangerTint text-danger'
+                  ? 'bg-dangerTint text-danger'
                   : toast.tone === 'ok'
-                    ? 'border-okBorder bg-okTint text-ok'
-                    : 'border-lineStrong bg-panel text-ink'
+                    ? 'bg-okTint text-ok'
+                    : 'bg-soft text-ink'
               }`}
             >
               <span className="font-medium">{toast.msg}</span>
@@ -1871,7 +1837,7 @@ export default function App() {
                 type="button"
                 onClick={() => setToast(null)}
                 aria-label="Dismiss notification"
-                className="ml-3 p-0.5 text-current hover:opacity-70"
+                className="ml-3 p-0.5 text-current opacity-70 hover:opacity-100"
               >
                 <IconClose className="h-3.5 w-3.5" />
               </button>
@@ -1887,7 +1853,6 @@ export default function App() {
               threatsBlocked={threatsBlocked}
               health={health}
               loading={initialLoading}
-              completedTourSteps={completedTourSteps}
               onNavigate={navigateTab}
               onOpenActivity={() => setActivityOpen(true)}
             />
@@ -1900,6 +1865,7 @@ export default function App() {
               loading={initialLoading}
               liveMode={liveContractsConfigured}
               relayerAvailable={Boolean(health?.relayerConfigured)}
+              searchQuery={searchQuery}
               onRegisterPayee={handleRegisterPayee}
               onRevokeToggle={handleRevokeToggle}
               onAttestPayee={handleAttestPayee}
@@ -1913,6 +1879,7 @@ export default function App() {
               payees={payees}
               account={account}
               loading={initialLoading}
+              searchQuery={searchQuery}
               globalKillSwitchCount={globalKillSwitchCount}
               onCreateAgreement={handleCreateAgreement}
               onReleaseMilestone={handleReleaseMilestone}
@@ -1939,6 +1906,7 @@ export default function App() {
               streams={streams}
               payees={payees}
               loading={initialLoading}
+              searchQuery={searchQuery}
               onCreateStream={handleCreateStream}
               onCreateBatchStreams={handleCreateBatchStreams}
               onClaimStream={handleClaimStream}
@@ -1948,52 +1916,39 @@ export default function App() {
           )}
         </main>
 
-        {/* Compact Mobile Legal Footer */}
-        <footer className="border-t border-line bg-panel px-4 py-3 text-[11px] text-muted lg:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>AevumPay · QDay Aevum Testnet (44005)</span>
+        {/* Mobile Legal Footer */}
+        <footer className="border-t border-hairline px-5 py-3 text-[11px] text-muted lg:hidden">
+          <div className="flex items-center justify-between">
+            <span>AevumPay · Chain 44005</span>
             <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => setLegalDoc('terms')}
-                className="font-medium text-ink hover:underline"
-              >
-                Terms of Use
+              <button type="button" onClick={() => setLegalDoc('terms')} className="hover:text-ink">
+                Terms
               </button>
-              <button
-                type="button"
-                onClick={() => setLegalDoc('privacy')}
-                className="font-medium text-ink hover:underline"
-              >
-                Privacy Policy
+              <button type="button" onClick={() => setLegalDoc('privacy')} className="hover:text-ink">
+                Privacy
               </button>
             </div>
           </div>
         </footer>
       </div>
 
-      {/* Slide-Over On-Chain Activity Drawer */}
+      {/* Monochrome Slide-Over Activity Drawer */}
       {activityOpen && (
         <div
-          className="fixed inset-0 z-40 flex justify-end bg-[#111827]/40"
+          className="fixed inset-0 z-40 flex justify-end bg-[#14151A]/35"
           role="dialog"
           aria-modal="true"
-          aria-label="On-Chain Audit Ledger"
+          aria-label="Activity log"
         >
-          <div className="flex h-full w-full max-w-md flex-col border-l border-line bg-panel">
-            <div className="flex h-14 items-center justify-between border-b border-line px-5">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">On-Chain Audit Ledger</h2>
-                <p className="text-[11px] text-muted">
-                  Chunked QDay Aevum logs + firewall events
-                </p>
-              </div>
+          <div className="flex h-full w-full max-w-md flex-col border-l border-hairline bg-panel">
+            <div className="flex h-14 items-center justify-between border-b border-hairline px-5">
+              <h2 className="text-[14px] font-semibold text-ink">Activity</h2>
               <div className="flex items-center gap-3">
                 <a
                   href={EXPLORER_BASE}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-secondary hover:text-ink"
                 >
                   Explorer
                   <IconExternal className="h-3 w-3" />
@@ -2002,52 +1957,43 @@ export default function App() {
                   type="button"
                   onClick={() => setActivityOpen(false)}
                   aria-label="Close activity drawer"
-                  className="rounded border border-line bg-canvas p-1.5 text-secondary hover:bg-subtle hover:text-ink"
+                  className="m-btn-secondary !h-8 !w-8 !p-0"
                 >
                   <IconClose className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            <div className="flex-1 divide-y divide-line overflow-y-auto">
+            <div className="flex-1 divide-y divide-[#F1F2F6] overflow-y-auto">
               {logs.map((entry) => (
                 <div
                   key={entry.id}
-                  className={`px-5 py-3 text-xs ${
+                  className={`px-5 py-3.5 text-[12px] ${
                     entry.status === 'blocked' ? 'bg-dangerTint' : 'bg-panel'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span
                       className={`font-medium ${
-                        entry.status === 'blocked'
-                          ? 'text-danger'
-                          : entry.status === 'info'
-                            ? 'text-ink'
-                            : 'text-ok'
+                        entry.status === 'blocked' ? 'text-danger' : 'text-ink'
                       }`}
                     >
                       {entry.action}
                     </span>
-                    <span className="shrink-0 font-mono text-[10px] text-muted">{entry.time}</span>
+                    <span className="shrink-0 font-mono text-[11px] text-muted">{entry.time}</span>
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-secondary">{entry.detail}</p>
-                  <div className="mt-1.5 flex items-center justify-between">
-                    <span className="rounded border border-line bg-sidebar px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted">
-                      {entry.source}
-                    </span>
-                    {entry.txHash && (
-                      <a
-                        href={txLink(entry.txHash)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-[10px] text-brand hover:underline"
-                      >
-                        tx {entry.txHash.slice(0, 12)}...
-                        <IconExternal className="h-2.5 w-2.5" />
-                      </a>
-                    )}
-                  </div>
+                  <p className="mt-1 text-secondary">{entry.detail}</p>
+                  {entry.txHash && (
+                    <a
+                      href={txLink(entry.txHash)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1.5 inline-flex items-center gap-1 font-mono text-[11px] text-muted hover:text-ink"
+                    >
+                      {entry.txHash.slice(0, 14)}...
+                      <IconExternal className="h-2.5 w-2.5" />
+                    </a>
+                  )}
                 </div>
               ))}
             </div>

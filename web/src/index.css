@@ -5,16 +5,17 @@
 @layer base {
   html,
   body {
-    background-color: #F2F4F7;
-    color: #111827;
-    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #FBFBFD;
+    color: #14151A;
+    font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: 14px;
+    -webkit-font-smoothing: antialiased;
   }
 
   code,
   pre,
   .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
   }
 }
 
@@ -22,10 +23,87 @@
   font-variant-numeric: tabular-nums;
 }
 
-.app-panel {
-  background-color: #FCFDFF;
-  border: 1px solid #DCE1E8;
-  border-radius: 6px;
+.m-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E8E9EF;
+  border-radius: 10px;
+}
+
+.m-btn-primary {
+  background-color: #14151A;
+  color: #FFFFFF;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  height: 32px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 120ms ease;
+}
+.m-btn-primary:hover {
+  background-color: #2A2C36;
+}
+.m-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.m-btn-secondary {
+  background-color: #F1F2F6;
+  color: #14151A;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 120ms ease;
+}
+.m-btn-secondary:hover {
+  background-color: #E7E9F0;
+}
+.m-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.m-btn-danger {
+  background-color: #FDF2F2;
+  color: #C22E2E;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 120ms ease;
+}
+.m-btn-danger:hover {
+  background-color: #FBE4E4;
+}
+
+.m-input {
+  width: 100%;
+  background-color: #FFFFFF;
+  border: 1px solid #DCDFE7;
+  border-radius: 7px;
+  padding: 7px 11px;
+  font-size: 13px;
+  color: #14151A;
+  outline: none;
+  transition: border-color 120ms ease;
+}
+.m-input:focus {
+  border-color: #14151A;
 }
 
 @keyframes skeletonPulse {
@@ -33,18 +111,18 @@
     opacity: 0.45;
   }
   50% {
-    opacity: 0.9;
+    opacity: 0.85;
   }
 }
 
 .skeleton-bar {
-  background-color: #E2E7EF;
-  border-radius: 3px;
+  background-color: #ECEEF3;
+  border-radius: 4px;
   animation: skeletonPulse 1.3s ease-in-out infinite;
 }
 
 input[type='range'] {
-  accent-color: #1D4ED8;
+  accent-color: #14151A;
 }
 
 ::-webkit-scrollbar {
@@ -52,12 +130,12 @@ input[type='range'] {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #EEF1F6;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #C5CCD6;
+  background: #D5D7E0;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #9CA3AF;
+  background: #A7AAB8;
 }

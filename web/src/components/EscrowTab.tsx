@@ -9,6 +9,7 @@ interface EscrowTabProps {
   payees: PayeeEntry[];
   account: Address | null;
   loading: boolean;
+  searchQuery: string;
   globalKillSwitchCount: number;
   onCreateAgreement: (input: {
     payeeHandle: string;
@@ -38,6 +39,7 @@ export function EscrowTab({
   payees,
   account,
   loading,
+  searchQuery,
   globalKillSwitchCount,
   onCreateAgreement,
   onReleaseMilestone,
@@ -89,149 +91,138 @@ export function EscrowTab({
     }
   };
 
-  return (
-    <div className="space-y-5">
-      {/* Toolbar */}
-      <section className="app-panel flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-        <div>
-          <h2 className="text-sm font-semibold text-ink">
-            Milestone Escrows & EIP-3009 Guardrails
-          </h2>
-          <p className="mt-0.5 text-xs text-muted">
-            Agreement terms hash directly into the EIP-3009 nonce. Per-tx and cumulative AI caps are
-            enforced on-chain.
-          </p>
-        </div>
+  const q = searchQuery.trim().toLowerCase();
+  const visibleAgreements = q
+    ? agreements.filter(
+        (ag) =>
+          ag.payeeHandle.toLowerCase().includes(q) ||
+          ag.payee.toLowerCase().includes(q) ||
+          ag.milestones.some((m) => m.title.toLowerCase().includes(q))
+      )
+    : agreements;
 
+  return (
+    <div className="space-y-6">
+      {/* Page Title + Compact Action Pills */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-ink">Escrow</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onRevokeAllAgents}
-            className="rounded border border-dangerBorder bg-dangerTint px-3 py-1.5 text-xs font-medium text-danger hover:bg-[#FEE2E2]"
-          >
-            Global Panic Switch (O(1))
-            {globalKillSwitchCount > 0 ? ` [${globalKillSwitchCount}]` : ''}
+          <button type="button" onClick={onRevokeAllAgents} className="m-btn-danger">
+            Revoke all agents
+            {globalKillSwitchCount > 0 ? ` (${globalKillSwitchCount})` : ''}
           </button>
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded bg-brand px-3.5 py-1.5 text-xs font-medium text-white hover:bg-brandHover"
+            className="m-btn-primary"
           >
             <IconPlus className="h-3.5 w-3.5" />
-            {showCreate ? 'Close Builder' : 'New Escrow'}
+            {showCreate ? 'Close' : 'New escrow'}
           </button>
         </div>
-      </section>
+      </div>
 
-      {/* Builder Drawer */}
+      {/* New Escrow Form */}
       {showCreate && (
-        <section className="app-panel border-brand p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
-            <h3 className="text-sm font-semibold text-ink">New CoP-Verified Milestone Escrow</h3>
-            <div className="flex rounded border border-lineStrong bg-canvas p-0.5 text-xs">
+        <section className="m-card p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+            <h2 className="text-[14px] font-semibold text-ink">New milestone escrow</h2>
+            <div className="flex rounded-[7px] bg-soft p-0.5 text-[12px]">
               <button
                 type="button"
                 onClick={() => setGaslessCreate(true)}
-                className={`rounded-sm px-2.5 py-1 text-[11px] font-medium ${
+                className={`rounded-[5px] px-2.5 py-1 font-medium ${
                   gaslessCreate ? 'bg-panel text-ink' : 'text-muted hover:text-ink'
                 }`}
               >
-                EIP-3009 (0 Gas)
+                Gasless EIP-3009
               </button>
               <button
                 type="button"
                 onClick={() => setGaslessCreate(false)}
-                className={`rounded-sm px-2.5 py-1 text-[11px] font-medium ${
+                className={`rounded-[5px] px-2.5 py-1 font-medium ${
                   !gaslessCreate ? 'bg-panel text-ink' : 'text-muted hover:text-ink'
                 }`}
               >
-                Standard Approve
+                Approve + fund
               </button>
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 border-t border-[#F0F1F5] pt-4 sm:grid-cols-2">
             <div>
-              <label className="block text-[11px] font-medium text-secondary">Verified Payee</label>
+              <label className="mb-1 block text-[12px] text-secondary">Payee</label>
               <select
                 value={selectedHandle}
                 onChange={(e) => setSelectedHandle(e.target.value)}
-                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-brand focus:outline-none"
+                className="m-input font-mono"
               >
                 {payees.map((p) => (
                   <option key={p.handle} value={p.handle}>
-                    {p.handle} ({shortAddr(p.wallet)}) [{p.active ? 'Verified' : 'Revoked'}]
+                    {p.handle} ({shortAddr(p.wallet)})
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-secondary">
-                Scoped AI Agent Address
-              </label>
+              <label className="mb-1 block text-[12px] text-secondary">AI agent address</label>
               <input
                 value={aiAgentAddr}
                 onChange={(e) => setAiAgentAddr(e.target.value)}
-                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-brand focus:outline-none"
+                className="m-input font-mono text-[12px]"
               />
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
             <div>
-              <label className="block text-[11px] font-medium text-secondary">
-                AI Per-Tx Cap (tUSD8)
-              </label>
+              <label className="mb-1 block text-[12px] text-secondary">Per-tx cap (tUSD8)</label>
               <input
                 type="number"
                 step="0.25"
                 min="0"
                 value={perTxCap}
                 onChange={(e) => setPerTxCap(parseFloat(e.target.value) || 0)}
-                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink"
+                className="m-input font-mono"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-secondary">
-                AI Cumulative Cap (tUSD8)
-              </label>
+              <label className="mb-1 block text-[12px] text-secondary">Total cap (tUSD8)</label>
               <input
                 type="number"
                 step="0.25"
                 min="0"
                 value={totalCap}
                 onChange={(e) => setTotalCap(parseFloat(e.target.value) || 0)}
-                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink"
+                className="m-input font-mono"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-secondary">
-                Session Expiry (Hours)
-              </label>
+              <label className="mb-1 block text-[12px] text-secondary">Expiry (hours)</label>
               <input
                 type="number"
                 min="1"
                 value={durationHours}
                 onChange={(e) => setDurationHours(parseInt(e.target.value, 10) || 1)}
-                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink"
+                className="m-input font-mono"
               />
             </div>
           </div>
 
           <div className="mt-4 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-secondary">Milestones</span>
+              <span className="text-[12px] text-secondary">Milestones</span>
               <button
                 type="button"
                 onClick={() =>
                   setDraftMilestones((m) => [
                     ...m,
-                    { title: `Milestone #${m.length + 1}`, amount: 0.5 },
+                    { title: `Milestone ${m.length + 1}`, amount: 0.5 },
                   ])
                 }
-                className="text-xs font-medium text-brand hover:underline"
+                className="text-[12px] font-medium text-ink hover:underline"
               >
-                + Add Row
+                + Add milestone
               </button>
             </div>
             {draftMilestones.map((ms, i) => (
@@ -243,7 +234,7 @@ export function EscrowTab({
                       prev.map((x, idx) => (idx === i ? { ...x, title: e.target.value } : x))
                     )
                   }
-                  className="flex-1 rounded border border-lineStrong bg-panel px-3 py-2 text-xs text-ink"
+                  className="m-input flex-1"
                 />
                 <input
                   type="number"
@@ -257,13 +248,13 @@ export function EscrowTab({
                       )
                     )
                   }
-                  className="w-28 rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink"
+                  className="m-input !w-28 font-mono"
                 />
                 {draftMilestones.length > 1 && (
                   <button
                     type="button"
                     onClick={() => setDraftMilestones((prev) => prev.filter((_, idx) => idx !== i))}
-                    className="rounded border border-lineStrong px-2.5 py-2 text-xs text-muted hover:border-danger hover:text-danger"
+                    className="m-btn-secondary !px-2.5 !text-[12px]"
                   >
                     Remove
                   </button>
@@ -272,38 +263,30 @@ export function EscrowTab({
             ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-            <div className="font-mono text-xs text-ink">
-              Total Lock: <strong>{draftTotal.toFixed(2)} tUSD8</strong>
-              {selectedPayee && !selectedPayee.active && (
-                <span className="ml-2 text-danger">(Payee is Revoked: tx will revert)</span>
-              )}
-            </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F1F5] pt-4">
+            <span className="font-mono text-[13px] font-medium text-ink">
+              Total {draftTotal.toFixed(2)} tUSD8
+            </span>
             <button
               type="button"
               disabled={busy || draftTotal <= 0}
               onClick={handleSubmitCreate}
-              className="rounded bg-brand px-4 py-2 text-xs font-medium text-white hover:bg-brandHover disabled:opacity-50"
+              className="m-btn-primary"
             >
-              {busy
-                ? 'Submitting...'
-                : gaslessCreate
-                  ? `Sign EIP-3009 & Fund (${draftTotal.toFixed(2)} tUSD8)`
-                  : `Approve & Fund (${draftTotal.toFixed(2)} tUSD8)`}
+              {busy ? 'Funding...' : `Fund ${draftTotal.toFixed(2)} tUSD8`}
             </button>
           </div>
         </section>
       )}
 
-      {/* Agreements */}
+      {/* Agreements List */}
       {loading ? (
-        <div className="app-panel space-y-4 p-5">
-          <div className="skeleton-bar h-5 w-48" />
+        <div className="m-card space-y-4 p-6">
+          <div className="skeleton-bar h-5 w-44" />
           <div className="skeleton-bar h-14 w-full" />
-          <div className="skeleton-bar h-12 w-full" />
         </div>
       ) : (
-        agreements.map((ag) => {
+        visibleAgreements.map((ag) => {
           const payeeProfile = payees.find(
             (p) => p.handle.toLowerCase() === ag.payeeHandle.toLowerCase()
           );
@@ -313,41 +296,41 @@ export function EscrowTab({
           const remainingAgentBudget = Math.max(0, ag.agentTotalCap - ag.agentSpent);
 
           return (
-            <article key={ag.id} className="app-panel overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <article key={ag.id} className="m-card overflow-hidden">
+              {/* Header Row */}
+              <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-semibold text-ink">
-                      Agreement #{ag.id} ·{' '}
-                      <span className="font-mono text-brand">{ag.payeeHandle}</span>
-                    </h3>
-                    {ag.cancelled ? (
-                      <span className="rounded border border-line bg-subtle px-2 py-0.5 text-[11px] font-medium text-muted">
-                        Cancelled
-                      </span>
-                    ) : payeeRevoked ? (
-                      <span className="rounded border border-dangerBorder bg-dangerTint px-2 py-0.5 text-[11px] font-medium text-danger">
-                        Payee Revoked
-                      </span>
-                    ) : (
-                      <span className="rounded border border-okBorder bg-okTint px-2 py-0.5 text-[11px] font-medium text-ok">
-                        CoP Verified
-                      </span>
-                    )}
-                    {ag.gasless && (
-                      <span className="rounded border border-line bg-sidebar px-2 py-0.5 font-mono text-[10px] text-secondary">
-                        EIP-3009
-                      </span>
-                    )}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="text-[15px] font-semibold text-ink">
+                      Escrow #{ag.id} · {ag.payeeHandle}
+                    </h2>
+                    <span className="inline-flex items-center gap-1.5 text-[12px] text-secondary">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          ag.cancelled
+                            ? 'bg-[#B4B7C5]'
+                            : payeeRevoked || ag.agentRevoked
+                              ? 'bg-danger'
+                              : 'bg-ok'
+                        }`}
+                      />
+                      {ag.cancelled
+                        ? 'Cancelled'
+                        : payeeRevoked
+                          ? 'Payee revoked'
+                          : ag.agentRevoked
+                            ? 'Agent revoked'
+                            : 'Active'}
+                    </span>
                   </div>
-                  <div className="mt-1 font-mono text-[11px] text-muted">
-                    Funded {ag.totalFunded.toFixed(2)} tUSD8 · Released{' '}
-                    {ag.totalReleased.toFixed(2)} tUSD8 · Payee {shortAddr(ag.payee)}
+                  <div className="mt-1 font-mono text-[12px] text-muted">
+                    {ag.totalFunded.toFixed(2)} tUSD8 locked · {ag.totalReleased.toFixed(2)} released ·{' '}
+                    {shortAddr(ag.payee)}
                   </div>
                 </div>
 
                 {!ag.cancelled && (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -355,161 +338,129 @@ export function EscrowTab({
                           ? onUpdateGuard(ag.id, ag.agentPerTxCap, ag.agentTotalCap, false)
                           : onRevokeAgent(ag.id)
                       }
-                      className={`rounded border px-3 py-1.5 text-xs font-medium ${
+                      className={
                         ag.agentRevoked
-                          ? 'border-okBorder bg-okTint text-ok hover:bg-[#DCFCE7]'
-                          : 'border-dangerBorder bg-dangerTint text-danger hover:bg-[#FEE2E2]'
-                      }`}
+                          ? 'm-btn-secondary !h-8 !text-[12px]'
+                          : 'm-btn-danger !h-8 !text-[12px]'
+                      }
                     >
-                      {ag.agentRevoked ? 'Re-enable Agent' : 'Revoke Agent (1-Tx)'}
+                      {ag.agentRevoked ? 'Enable agent' : 'Revoke agent'}
                     </button>
                     <button
                       type="button"
                       onClick={() => onCancelAgreement(ag.id)}
-                      className="rounded border border-lineStrong bg-panel px-3 py-1.5 text-xs font-medium text-secondary hover:border-danger hover:text-danger"
+                      className="m-btn-secondary !h-8 !text-[12px]"
                     >
-                      Cancel & Refund
+                      Cancel
                     </button>
                   </div>
                 )}
               </div>
 
-              {/* Guardrail Controls Bar */}
-              <div className="border-b border-line bg-sidebar px-5 py-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-ink">AI Agent Spending Guardrails</span>
-                    <span
-                      className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
-                        ag.agentRevoked
-                          ? 'border-dangerBorder bg-dangerTint text-danger'
-                          : 'border-okBorder bg-okTint text-ok'
-                      }`}
-                    >
-                      {ag.agentRevoked ? 'Revoked' : 'Active'}
+              {/* Understated Monochrome Guardrail Controls */}
+              <div className="grid grid-cols-1 gap-5 border-t border-[#F0F1F5] bg-[#FAFAFC] px-6 py-4 sm:grid-cols-2">
+                <div>
+                  <div className="flex justify-between text-[12px]">
+                    <span className="text-muted">Per-tx cap</span>
+                    <span className="font-mono font-medium text-ink">
+                      {ag.agentPerTxCap.toFixed(2)} tUSD8
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-muted">
-                    Expires {new Date(ag.agentExpiresAt * 1000).toLocaleDateString()}
-                  </span>
+                  <input
+                    type="range"
+                    min={0.25}
+                    max={Math.max(3.0, ag.totalFunded)}
+                    step={0.25}
+                    disabled={ag.cancelled}
+                    value={ag.agentPerTxCap}
+                    onChange={(e) =>
+                      onUpdateGuard(
+                        ag.id,
+                        parseFloat(e.target.value),
+                        ag.agentTotalCap,
+                        ag.agentRevoked
+                      )
+                    }
+                    className="mt-2 w-full"
+                  />
                 </div>
-
-                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <div className="flex justify-between font-mono text-[11px]">
-                      <span className="text-muted">Per-Tx Cap</span>
-                      <span className="font-medium text-ink">
-                        {ag.agentPerTxCap.toFixed(2)} tUSD8 / tx
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0.25}
-                      max={Math.max(3.0, ag.totalFunded)}
-                      step={0.25}
-                      disabled={ag.cancelled}
-                      value={ag.agentPerTxCap}
-                      onChange={(e) =>
-                        onUpdateGuard(
-                          ag.id,
-                          parseFloat(e.target.value),
-                          ag.agentTotalCap,
-                          ag.agentRevoked
-                        )
-                      }
-                      className="mt-1.5 w-full"
-                    />
+                <div>
+                  <div className="flex justify-between text-[12px]">
+                    <span className="text-muted">Cumulative agent spend</span>
+                    <span className="font-mono font-medium text-ink">
+                      {ag.agentSpent.toFixed(2)} / {ag.agentTotalCap.toFixed(2)} tUSD8
+                    </span>
                   </div>
-                  <div>
-                    <div className="flex justify-between font-mono text-[11px]">
-                      <span className="text-muted">Cumulative AI Budget Used</span>
-                      <span className="font-medium text-ink">
-                        {ag.agentSpent.toFixed(2)} / {ag.agentTotalCap.toFixed(2)} tUSD8
-                      </span>
-                    </div>
-                    <div className="mt-2.5 h-2 w-full overflow-hidden rounded-sm bg-line">
-                      <div
-                        className="h-full bg-brand transition-all"
-                        style={{ width: `${budgetPct}%` }}
-                      />
-                    </div>
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#E6E8EE]">
+                    <div
+                      className="h-full bg-ink transition-all"
+                      style={{ width: `${budgetPct}%` }}
+                    />
                   </div>
                 </div>
               </div>
 
-              {/* Milestones Table */}
+              {/* Clean Milestones Table */}
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
+                <table className="w-full border-collapse text-left text-[13px]">
                   <thead>
-                    <tr className="border-b border-line bg-panel text-[11px] font-medium text-muted">
-                      <th className="px-5 py-2 font-medium">#</th>
-                      <th className="px-4 py-2 font-medium">Milestone</th>
-                      <th className="px-4 py-2 font-medium">Amount</th>
-                      <th className="px-4 py-2 font-medium">Status & Cap Check</th>
-                      <th className="px-5 py-2 text-right font-medium">Settlement</th>
+                    <tr className="border-y border-[#F0F1F5] text-[12px] font-normal text-muted">
+                      <th className="px-6 py-2.5 font-normal">Milestone</th>
+                      <th className="px-4 py-2.5 font-normal">Status</th>
+                      <th className="px-4 py-2.5 text-right font-normal">Amount</th>
+                      <th className="px-6 py-2.5 text-right font-normal">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line">
+                  <tbody className="divide-y divide-[#F1F2F6]">
                     {ag.milestones.map((ms) => {
                       const overPerTx = ms.amount > ag.agentPerTxCap;
                       const overTotal = ms.amount > remainingAgentBudget;
                       return (
-                        <tr key={ms.id}>
-                          <td className="px-5 py-3 font-mono text-muted">0{ms.id + 1}</td>
-                          <td className="px-4 py-3 font-medium text-ink">
+                        <tr key={ms.id} className="hover:bg-[#FAFBFD]">
+                          <td className="px-6 py-3.5 font-medium text-ink">
                             {ms.title}
                             {ms.auditReportHash &&
                               ms.auditReportHash !== '0x' &&
                               ms.auditReportHash !==
                                 '0x0000000000000000000000000000000000000000000000000000000000000000' && (
-                                <div className="font-mono text-[10px] font-normal text-muted">
-                                  auditHash: {ms.auditReportHash.slice(0, 16)}...
+                                <div className="font-mono text-[11px] font-normal text-muted">
+                                  audit {ms.auditReportHash.slice(0, 14)}...
                                 </div>
                               )}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-ink tabular-nums">
-                            {ms.amount.toFixed(2)} tUSD8
+                          <td className="whitespace-nowrap px-4 py-3.5 text-[12px] text-secondary">
+                            <span>{ms.status === 'RELEASED' ? 'Released' : ms.status === 'CANCELLED' ? 'Cancelled' : 'Pending'}</span>
+                            {ms.status !== 'RELEASED' &&
+                              ms.status !== 'CANCELLED' &&
+                              (overPerTx || overTotal) && (
+                                <span className="ml-2 text-warn">
+                                  · {overPerTx ? 'Over cap' : 'Over budget'}
+                                </span>
+                              )}
                           </td>
-                          <td className="px-4 py-3">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span
-                                className={`rounded border px-2 py-0.5 text-[11px] font-medium ${
-                                  ms.status === 'RELEASED'
-                                    ? 'border-okBorder bg-okTint text-ok'
-                                    : ms.status === 'CANCELLED'
-                                      ? 'border-line bg-subtle text-muted'
-                                      : 'border-warnBorder bg-warnTint text-warn'
-                                }`}
-                              >
-                                {ms.status}
-                              </span>
-                              {ms.status !== 'RELEASED' &&
-                                ms.status !== 'CANCELLED' &&
-                                (overPerTx || overTotal) && (
-                                  <span className="text-[11px] text-warn">
-                                    {overPerTx ? 'Over per-tx cap' : 'Over total cap'}
-                                  </span>
-                                )}
-                            </div>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono tabular-nums text-ink">
+                            <span className={ms.status === 'CANCELLED' ? 'text-muted line-through' : ''}>
+                              {ms.amount.toFixed(2)} tUSD8
+                            </span>
                           </td>
-                          <td className="whitespace-nowrap px-5 py-3 text-right">
+                          <td className="whitespace-nowrap px-6 py-3.5 text-right">
                             {!ag.cancelled &&
                               ms.status !== 'RELEASED' &&
                               ms.status !== 'CANCELLED' && (
-                                <div className="inline-flex gap-2">
+                                <div className="inline-flex items-center gap-2">
                                   <button
                                     type="button"
                                     onClick={() => onReleaseMilestone(ag.id, ms.id, true)}
-                                    className="rounded border border-lineStrong bg-panel px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-subtle"
+                                    className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
                                   >
-                                    AI Release
+                                    AI release
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => onReleaseMilestone(ag.id, ms.id, false)}
-                                    className="rounded bg-brand px-2.5 py-1 text-[11px] font-medium text-white hover:bg-brandHover"
+                                    className="m-btn-primary !h-7 !px-2.5 !text-[12px]"
                                   >
-                                    Employer Approve
+                                    Approve
                                   </button>
                                 </div>
                               )}
@@ -521,18 +472,18 @@ export function EscrowTab({
                 </table>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-sidebar px-5 py-2.5">
-                <span className="text-[11px] text-muted">
-                  Inspect live EIP-712 <code className="font-mono text-ink">tUSD8</code>{' '}
-                  <code className="font-mono text-ink">ReceiveWithAuthorization</code> bound to full
-                  deal terms.
+              {/* Quiet Footer Action */}
+              <div className="flex items-center justify-between border-t border-[#F0F1F5] px-6 py-3 text-[12px]">
+                <span className="font-mono text-[11px] text-muted">
+                  Expires {new Date(ag.agentExpiresAt * 1000).toLocaleDateString()} · Parameter-bound
+                  EIP-3009
                 </span>
                 <button
                   type="button"
                   onClick={() => onSignEip3009Preview(ag)}
-                  className="rounded border border-lineStrong bg-panel px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-subtle"
+                  className="font-medium text-secondary hover:text-ink"
                 >
-                  Sign EIP-3009 Preview
+                  Sign EIP-3009
                 </button>
               </div>
             </article>
