@@ -3,38 +3,29 @@
 @tailwind utilities;
 
 @layer base {
-  html {
-    background-color: #F4F1EA;
-    color: #161614;
-  }
-
+  html,
   body {
-    font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
-    background-color: #F4F1EA;
-    color: #161614;
+    background-color: #F2F4F7;
+    color: #111827;
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 14px;
   }
 
-  code, pre, .font-mono {
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
-}
-
-.font-editorial {
-  font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-.ledger-panel {
-  background-color: #FAF8F4;
-  border: 1px solid #D4CEC2;
-}
-
-.ledger-subpanel {
-  background-color: #F4F1EA;
-  border: 1px solid #DCD6CA;
+.app-panel {
+  background-color: #FCFDFF;
+  border: 1px solid #DCE1E8;
+  border-radius: 6px;
 }
 
 @keyframes skeletonPulse {
@@ -47,12 +38,13 @@
 }
 
 .skeleton-bar {
-  background-color: #E2DDD2;
-  animation: skeletonPulse 1.4s ease-in-out infinite;
+  background-color: #E2E7EF;
+  border-radius: 3px;
+  animation: skeletonPulse 1.3s ease-in-out infinite;
 }
 
 input[type='range'] {
-  accent-color: #0B4F3A;
+  accent-color: #1D4ED8;
 }
 
 ::-webkit-scrollbar {
@@ -60,11 +52,12 @@ input[type='range'] {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #ECE7DC;
+  background: #EEF1F6;
 }
 ::-webkit-scrollbar-thumb {
-  background: #B8B1A4;
+  background: #C5CCD6;
+  border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #8E877A;
+  background: #9CA3AF;
 }

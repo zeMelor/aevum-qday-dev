@@ -51,6 +51,7 @@ export function CopTab({
     }
   }, [aliceProfile?.wallet, syncedInitialWallet]);
 
+  const [showRegister, setShowRegister] = useState(false);
   const [newHandle, setNewHandle] = useState('@carol.ai');
   const [newWallet, setNewWallet] = useState<string>(
     account ?? '0x90F79bf6EB2c4f870365E785982E1f101E93b906'
@@ -125,67 +126,69 @@ export function CopTab({
         legalName: newLegalName,
         gasless: gaslessOnboard,
       });
+      setShowRegister(false);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* 5-State CoP Verifier */}
-      <section className="ledger-panel p-5">
-        <div className="border-b border-rule pb-4">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
-            Module 01 | PayeeRegistry.sol
+    <div className="space-y-5">
+      {/* CoP Lookup & Verification Form */}
+      <section className="app-panel p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+          <div>
+            <h2 className="text-sm font-semibold text-ink">
+              Counterparty Verification (PayeeRegistry.sol)
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Validates handle, wallet address, and keccak256 legal entity hash with on-chain ASCII
+              homoglyph normalization.
+            </p>
           </div>
-          <h2 className="font-editorial mt-1 text-2xl font-medium text-ink">
-            Confirmation of Payee (CoP v2) Verification Desk
-          </h2>
-          <p className="mt-1 text-xs text-muted">
-            Checks canonical handle, destination wallet, and local keccak256 legal entity hash.
-            Non-ASCII homoglyphs are rejected inside Solidity before funds can move.
-          </p>
+          <button
+            type="button"
+            onClick={() => setShowRegister((v) => !v)}
+            className="rounded bg-brand px-3.5 py-1.5 text-xs font-medium text-white hover:bg-brandHover"
+          >
+            {showRegister ? 'Close Registration' : 'Register Payee'}
+          </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
-          <div>
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-              Payee Handle
-            </label>
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
+          <div className="md:col-span-3">
+            <label className="block text-[11px] font-medium text-secondary">Payee Handle</label>
             <input
               value={checkHandle}
               onChange={(e) => setCheckHandle(e.target.value)}
-              className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink focus:border-ink focus:outline-none"
+              className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-brand focus:outline-none"
             />
           </div>
-          <div className="sm:col-span-2">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
+          <div className="md:col-span-5">
+            <label className="block text-[11px] font-medium text-secondary">
               Destination Wallet
             </label>
             <input
               value={checkWallet}
               onChange={(e) => setCheckWallet(e.target.value)}
-              className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-[11px] text-ink focus:border-ink focus:outline-none"
+              className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-brand focus:outline-none"
             />
           </div>
-          <div>
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-              Legal Entity (Hashed)
+          <div className="md:col-span-4">
+            <label className="block text-[11px] font-medium text-secondary">
+              Legal Entity (Hashed Locally)
             </label>
             <input
               value={checkLegalName}
               onChange={(e) => setCheckLegalName(e.target.value)}
-              placeholder="Optional legal name"
-              className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
+              placeholder="Optional entity name"
+              className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 text-xs text-ink focus:border-brand focus:outline-none"
             />
           </div>
         </div>
 
-        {/* Deterministic Attack Simulation Presets */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
-            Test Cases:
-          </span>
+          <span className="text-[11px] font-medium text-muted">Presets:</span>
           <button
             type="button"
             onClick={() =>
@@ -196,7 +199,7 @@ export function CopTab({
                 'MATCH'
               )
             }
-            className="border border-clearing bg-clearingBg px-2.5 py-1 font-mono text-[11px] font-medium text-clearing hover:bg-[#d8e8e2]"
+            className="rounded border border-okBorder bg-okTint px-2.5 py-1 text-[11px] font-medium text-ok hover:bg-[#DCFCE7]"
           >
             Valid Match
           </button>
@@ -205,18 +208,18 @@ export function CopTab({
             onClick={() =>
               applyPreset('@alice.dev', poisonedAliceWallet, 'Alice Developer LLC', 'WALLET_MISMATCH')
             }
-            className="border border-danger bg-dangerBg px-2.5 py-1 font-mono text-[11px] font-medium text-danger hover:bg-[#edd7d7]"
+            className="rounded border border-dangerBorder bg-dangerTint px-2.5 py-1 text-[11px] font-medium text-danger hover:bg-[#FEE2E2]"
           >
-            Address Poisoning (Last Hex Char)
+            Address Poisoning
           </button>
           <button
             type="button"
             onClick={() =>
               applyPreset('@alice.dev', aliceWallet, 'Evil Shell Corp Ltd', 'NAME_MISMATCH')
             }
-            className="border border-warn bg-warnBg px-2.5 py-1 font-mono text-[11px] font-medium text-warn hover:bg-[#efe2ce]"
+            className="rounded border border-warnBorder bg-warnTint px-2.5 py-1 text-[11px] font-medium text-warn hover:bg-[#FEF3C7]"
           >
-            Legal Entity Mismatch
+            Entity Mismatch
           </button>
           <button
             type="button"
@@ -228,24 +231,24 @@ export function CopTab({
                 'INVALID_HOMOGLYPH'
               )
             }
-            className="border border-danger bg-dangerBg px-2.5 py-1 font-mono text-[11px] font-medium text-danger hover:bg-[#edd7d7]"
+            className="rounded border border-dangerBorder bg-dangerTint px-2.5 py-1 text-[11px] font-medium text-danger hover:bg-[#FEE2E2]"
           >
             Cyrillic Homoglyph (@аlice.dev)
           </button>
         </div>
 
-        {/* Flat Verdict Strip */}
+        {/* Verdict Banner */}
         <div
-          className={`mt-4 flex items-start gap-3 border p-4 text-xs ${
+          className={`mt-4 flex items-start gap-3 rounded border p-3.5 text-xs ${
             evalResult.status === 'MATCH'
-              ? 'border-clearing bg-clearingBg text-ink'
+              ? 'border-okBorder bg-okTint text-ink'
               : evalResult.status === 'NAME_MISMATCH'
-                ? 'border-warn bg-warnBg text-ink'
-                : 'border-danger bg-dangerBg text-ink'
+                ? 'border-warnBorder bg-warnTint text-ink'
+                : 'border-dangerBorder bg-dangerTint text-ink'
           }`}
         >
           {evalResult.status === 'MATCH' ? (
-            <IconShield className="mt-0.5 h-4 w-4 shrink-0 text-clearing" />
+            <IconShield className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
           ) : (
             <IconAlert
               className={`mt-0.5 h-4 w-4 shrink-0 ${
@@ -254,252 +257,243 @@ export function CopTab({
             />
           )}
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-semibold">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
               <span
                 className={
                   evalResult.status === 'MATCH'
-                    ? 'text-clearing'
+                    ? 'text-ok'
                     : evalResult.status === 'NAME_MISMATCH'
                       ? 'text-warn'
                       : 'text-danger'
                 }
               >
-                VERDICT: {evalResult.status}
+                Status: {evalResult.status}
               </span>
               {evalResult.attestations !== undefined && (
-                <span className="text-[11px] text-muted">
-                  Attestations: {evalResult.attestations}
+                <span className="font-mono text-[11px] font-normal text-muted">
+                  {evalResult.attestations} attestation(s)
                 </span>
               )}
             </div>
             {evalResult.status === 'MATCH' && (
-              <p className="mt-1 text-muted">
-                Exact on-chain Confirmation of Payee match across handle, wallet, and keccak256
-                legal entity hash. Cleared for escrow and salary streaming.
+              <p className="mt-1 text-secondary">
+                Confirmed handle, wallet, and keccak256 entity match. Cleared for escrow funding and
+                salary streaming.
               </p>
             )}
             {evalResult.status === 'WALLET_MISMATCH' && (
-              <p className="mt-1 text-ink">
-                Address spoofing intercepted. AevumPayStream reverts with{' '}
-                <code className="font-mono font-semibold">PayeeConfirmationFailed()</code>.
-                Registered wallet is{' '}
-                <code className="font-mono">{evalResult.registeredWallet}</code>.
+              <p className="mt-1 text-secondary">
+                Spoofing blocked. Contract reverts with{' '}
+                <code className="font-mono font-medium text-ink">PayeeConfirmationFailed()</code>.
+                Registered wallet: <code className="font-mono text-ink">{evalResult.registeredWallet}</code>.
               </p>
             )}
             {evalResult.status === 'NAME_MISMATCH' && (
-              <p className="mt-1 text-ink">
-                Wallet address matches handle, but the legal entity hash differs from the registered
-                profile. Confirm counterparty identity before signing.
+              <p className="mt-1 text-secondary">
+                Wallet matches handle, but the keccak256 legal entity hash does not match the
+                registered record.
               </p>
             )}
             {evalResult.status === 'INVALID_HOMOGLYPH' && (
-              <p className="mt-1 text-ink">
-                Non-ASCII Cyrillic or Unicode character detected.{' '}
-                <code className="font-mono">PayeeRegistry.normalizeHandle()</code> rejects lookalike
-                handles on-chain with <code className="font-mono font-semibold">InvalidHandle()</code>.
+              <p className="mt-1 text-secondary">
+                Non-ASCII lookalike character detected.{' '}
+                <code className="font-mono text-ink">PayeeRegistry.normalizeHandle()</code> rejects
+                this handle on-chain with <code className="font-mono font-medium text-ink">InvalidHandle()</code>.
               </p>
             )}
             {evalResult.status === 'REVOKED' && (
-              <p className="mt-1 text-ink">
-                Payee handle is emergency-revoked. Active milestone releases and salary claims to{' '}
-                <code className="font-mono">{shortAddr(evalResult.registeredWallet ?? '')}</code> are
-                frozen on-chain until wallet rotation.
+              <p className="mt-1 text-secondary">
+                Payee handle is revoked. All active escrow releases and stream claims to{' '}
+                <code className="font-mono text-ink">{shortAddr(evalResult.registeredWallet ?? '')}</code>{' '}
+                are frozen on-chain.
               </p>
             )}
             {evalResult.status === 'UNREGISTERED' && (
-              <p className="mt-1 text-muted">
-                Handle is not registered in PayeeRegistry. Complete onboarding below before funding.
+              <p className="mt-1 text-secondary">
+                Handle not found in PayeeRegistry. Register the payee before initiating transfers.
               </p>
             )}
           </div>
         </div>
       </section>
 
-      {/* Gasless EIP-712 / Direct Onboarding */}
-      <section className="ledger-panel p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3.5">
-          <div>
-            <h3 className="font-editorial text-lg font-medium text-ink">
-              Register Verified Payee Handle
-            </h3>
-            <p className="mt-0.5 text-xs text-muted">
-              Wallet owner proves control directly or via EIP-712 typed signature (0 tQDAY spent).
-            </p>
+      {/* Collapsible Registration Panel */}
+      {showRegister && (
+        <section className="app-panel border-brand p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
+            <div>
+              <h3 className="text-sm font-semibold text-ink">Onboard Payee Handle</h3>
+              <p className="text-xs text-muted">
+                Payee proves wallet control via direct tx or gasless EIP-712 signature.
+              </p>
+            </div>
+            <div className="flex rounded border border-lineStrong bg-canvas p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setGaslessOnboard(true)}
+                className={`rounded-sm px-2.5 py-1 text-[11px] font-medium ${
+                  gaslessOnboard ? 'bg-panel text-ink' : 'text-muted hover:text-ink'
+                }`}
+              >
+                EIP-712 Relayer (0 Gas)
+              </button>
+              <button
+                type="button"
+                onClick={() => setGaslessOnboard(false)}
+                className={`rounded-sm px-2.5 py-1 text-[11px] font-medium ${
+                  !gaslessOnboard ? 'bg-panel text-ink' : 'text-muted hover:text-ink'
+                }`}
+              >
+                Direct Wallet Tx
+              </button>
+            </div>
           </div>
-          <div className="flex border border-rule bg-paper">
-            <button
-              type="button"
-              onClick={() => setGaslessOnboard(true)}
-              className={`px-3 py-1.5 font-mono text-[11px] font-medium ${
-                gaslessOnboard ? 'bg-ink text-surface' : 'text-muted hover:text-ink'
-              }`}
-            >
-              EIP-712 Relayer (0 Gas)
-            </button>
-            <button
-              type="button"
-              onClick={() => setGaslessOnboard(false)}
-              className={`px-3 py-1.5 font-mono text-[11px] font-medium ${
-                !gaslessOnboard ? 'bg-ink text-surface' : 'text-muted hover:text-ink'
-              }`}
-            >
-              Direct Wallet Tx
-            </button>
-          </div>
-        </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-              Handle (ASCII only)
-            </label>
-            <input
-              value={newHandle}
-              onChange={(e) => setNewHandle(e.target.value)}
-              placeholder="@handle"
-              className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink focus:border-ink focus:outline-none"
-            />
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-[11px] font-medium text-secondary">Handle (ASCII)</label>
+              <input
+                value={newHandle}
+                onChange={(e) => setNewHandle(e.target.value)}
+                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-brand focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-secondary">Wallet Address</label>
+              <input
+                value={newWallet}
+                onChange={(e) => setNewWallet(e.target.value)}
+                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-brand focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-secondary">Role</label>
+              <input
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value)}
+                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 text-xs text-ink focus:border-brand focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-secondary">
+                Legal Entity Name (keccak256 only on-chain)
+              </label>
+              <input
+                value={newLegalName}
+                onChange={(e) => setNewLegalName(e.target.value)}
+                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 text-xs text-ink focus:border-brand focus:outline-none"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-              Payee Wallet Address
-            </label>
-            <input
-              value={newWallet}
-              onChange={(e) => setNewWallet(e.target.value)}
-              placeholder="0x..."
-              className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink focus:border-ink focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-              Role
-            </label>
-            <input
-              value={newRole}
-              onChange={(e) => setNewRole(e.target.value)}
-              placeholder="Smart Contract Engineer"
-              className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-              Legal Name (keccak256 only on-chain)
-            </label>
-            <input
-              value={newLegalName}
-              onChange={(e) => setNewLegalName(e.target.value)}
-              placeholder="Entity LLC"
-              className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none"
-            />
-          </div>
-        </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-3.5">
-          <span className="font-mono text-[11px] text-muted">
-            keccak256:{' '}
-            <span className="text-ink">
-              {keccak256(stringToBytes(newLegalName || newHandle)).slice(0, 22)}...
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5">
+            <span className="font-mono text-[11px] text-muted">
+              Legal hash: {keccak256(stringToBytes(newLegalName || newHandle)).slice(0, 22)}...
             </span>
-          </span>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={submitRegister}
-            className="bg-ink px-4 py-2 text-xs font-semibold text-surface hover:bg-[#2c2c28] disabled:opacity-50"
-          >
-            {busy
-              ? 'Processing...'
-              : gaslessOnboard
-                ? liveMode && relayerAvailable
-                  ? 'Sign EIP-712 & Relay On-Chain'
-                  : 'Register via Gasless EIP-712'
-                : 'Register Payee On-Chain'}
-          </button>
-        </div>
-      </section>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={submitRegister}
+              className="rounded bg-brand px-4 py-2 text-xs font-medium text-white hover:bg-brandHover disabled:opacity-50"
+            >
+              {busy
+                ? 'Submitting...'
+                : gaslessOnboard
+                  ? liveMode && relayerAvailable
+                    ? 'Sign EIP-712 & Relay'
+                    : 'Register via Gasless EIP-712'
+                  : 'Register Payee On-Chain'}
+            </button>
+          </div>
+        </section>
+      )}
 
-      {/* Flat On-Chain Directory Table */}
-      <section className="ledger-panel">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule px-5 py-3.5">
-          <h3 className="font-editorial text-lg font-medium text-ink">
-            On-Chain Payee Registry ({payees.length})
+      {/* Verified Payee Directory Table */}
+      <section className="app-panel overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
+          <h3 className="text-sm font-semibold text-ink">
+            Registered Payee Directory ({payees.length})
           </h3>
           <span className="text-xs text-muted">
-            Use Revoke on @alice.dev to verify live payout freeze across escrows and streams.
+            Revoking a payee immediately freezes active escrow releases and stream claims.
           </span>
         </div>
 
         {loading ? (
-          <div className="divide-y divide-rule">
+          <div className="divide-y divide-line">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="flex items-center justify-between px-5 py-4">
-                <div className="space-y-2">
-                  <div className="skeleton-bar h-3.5 w-36" />
-                  <div className="skeleton-bar h-3 w-56" />
-                </div>
-                <div className="skeleton-bar h-7 w-28" />
+              <div key={i} className="flex items-center justify-between px-5 py-3.5">
+                <div className="skeleton-bar h-3.5 w-36" />
+                <div className="skeleton-bar h-3.5 w-44" />
+                <div className="skeleton-bar h-7 w-24" />
               </div>
             ))}
           </div>
         ) : (
-          <div className="divide-y divide-rule">
-            {payees.map((p) => (
-              <div
-                key={p.handle}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-semibold text-ink">{p.handle}</span>
-                    <span
-                      className={`border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                        p.active
-                          ? 'border-clearing bg-clearingBg text-clearing'
-                          : 'border-danger bg-dangerBg text-danger'
-                      }`}
-                    >
-                      {p.active ? 'VERIFIED' : 'REVOKED / FROZEN'}
-                    </span>
-                    {p.attestationCount > 0 && (
-                      <span className="border border-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] text-muted">
-                        {p.attestationCount} ATTESTED
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-line bg-sidebar text-[11px] font-medium text-muted">
+                  <th className="px-5 py-2.5 font-medium">Handle</th>
+                  <th className="px-4 py-2.5 font-medium">Wallet Address</th>
+                  <th className="px-4 py-2.5 font-medium">Role</th>
+                  <th className="px-4 py-2.5 font-medium">Status</th>
+                  <th className="px-4 py-2.5 font-medium">Attestations</th>
+                  <th className="px-5 py-2.5 text-right font-medium">Controls</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {payees.map((p) => (
+                  <tr key={p.handle}>
+                    <td className="whitespace-nowrap px-5 py-3 font-mono font-medium text-ink">
+                      {p.handle}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-secondary">
+                      {shortAddr(p.wallet)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-secondary">{p.role}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <span
+                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-medium ${
+                          p.active
+                            ? 'border-okBorder bg-okTint text-ok'
+                            : 'border-dangerBorder bg-dangerTint text-danger'
+                        }`}
+                      >
+                        {p.active ? 'Verified' : 'Revoked'}
                       </span>
-                    )}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted">
-                    <span className="text-ink">{shortAddr(p.wallet)}</span>
-                    <span>|</span>
-                    <span className="font-sans">{p.role}</span>
-                    <span>|</span>
-                    <span>hash: {p.legalHash.slice(0, 12)}...</span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {p.active && (
-                    <button
-                      type="button"
-                      onClick={() => onAttestPayee(p.handle)}
-                      className="border border-ruleStrong bg-paper px-2.5 py-1.5 font-mono text-[11px] text-ink hover:border-ink hover:bg-subtle"
-                    >
-                      Attest
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onRevokeToggle(p.handle, p.active)}
-                    className={`border px-2.5 py-1.5 font-mono text-[11px] font-medium ${
-                      p.active
-                        ? 'border-danger bg-dangerBg text-danger hover:bg-[#edd7d7]'
-                        : 'border-clearing bg-clearingBg text-clearing hover:bg-[#d8e8e2]'
-                    }`}
-                  >
-                    {p.active ? 'Emergency Revoke' : 'Reactivate'}
-                  </button>
-                </div>
-              </div>
-            ))}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-secondary">
+                      {p.attestationCount}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 text-right">
+                      <div className="inline-flex gap-2">
+                        {p.active && (
+                          <button
+                            type="button"
+                            onClick={() => onAttestPayee(p.handle)}
+                            className="rounded border border-lineStrong bg-panel px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-subtle"
+                          >
+                            Attest
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onRevokeToggle(p.handle, p.active)}
+                          className={`rounded border px-2.5 py-1 text-[11px] font-medium ${
+                            p.active
+                              ? 'border-dangerBorder bg-dangerTint text-danger hover:bg-[#FEE2E2]'
+                              : 'border-okBorder bg-okTint text-ok hover:bg-[#DCFCE7]'
+                          }`}
+                        >
+                          {p.active ? 'Revoke' : 'Reactivate'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>

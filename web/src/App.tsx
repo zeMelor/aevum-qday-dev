@@ -156,6 +156,7 @@ export default function App() {
   const [tusd8Bal, setTusd8Bal] = useState<string>('0.00');
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'ok' | 'err' } | null>(null);
   const [legalDoc, setLegalDoc] = useState<LegalDoc>(null);
+  const [activityOpen, setActivityOpen] = useState(false);
 
   const [health, setHealth] = useState<ServerHealth | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -1645,120 +1646,231 @@ export default function App() {
   const navItems: {
     id: Tab;
     label: string;
+    badge?: number;
     icon: typeof IconLedger;
   }[] = [
-    { id: 'overview', label: '00 Overview', icon: IconLedger },
-    { id: 'cop', label: '01 Confirmation of Payee', icon: IconIdentity },
-    { id: 'escrow', label: '02 Escrow & EIP-3009', icon: IconLock },
-    { id: 'auditor', label: '03 AI Firewall', icon: IconAudit },
-    { id: 'stream', label: '04 Payroll & Vesting', icon: IconStream },
+    { id: 'overview', label: 'Overview', icon: IconLedger },
+    { id: 'cop', label: 'Payees (CoP)', badge: payees.length, icon: IconIdentity },
+    { id: 'escrow', label: 'Milestone Escrow', badge: agreements.length, icon: IconLock },
+    { id: 'auditor', label: 'AI Auditor', icon: IconAudit },
+    { id: 'stream', label: 'Payroll Streams', badge: streams.length, icon: IconStream },
   ];
 
-  return (
-    <div className="flex min-h-screen flex-col bg-paper text-ink">
-      {/* Flat Architectural Masthead Header */}
-      <header className="sticky top-0 z-30 border-b border-rule bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center bg-ink text-surface">
-              <AevumMark className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-editorial text-xl font-semibold tracking-tight text-ink">
-                  AevumPay
-                </h1>
-                <span className="border border-clearing bg-clearingBg px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-clearing">
-                  QDay Aevum | 44005 | tUSD8
-                </span>
-              </div>
-              <p className="text-[11px] text-muted">
-                Institutional Payroll Clearing, Confirmation of Payee & Scoped AI Escrow
-              </p>
-            </div>
-          </div>
+  const pageMeta: Record<Tab, { title: string; subtitle: string }> = {
+    overview: {
+      title: 'Treasury Overview',
+      subtitle: 'QDay Aevum Testnet (Chain 44005) · tUSD8 Settlement',
+    },
+    cop: {
+      title: 'Confirmation of Payee',
+      subtitle: 'On-chain handle verification, homoglyph protection & EIP-712 onboarding',
+    },
+    escrow: {
+      title: 'Milestone Escrow',
+      subtitle: 'Parameter-bound EIP-3009 escrows & scoped AI spending guardrails',
+    },
+    auditor: {
+      title: 'AI Deliverable Auditor',
+      subtitle: '4-layer prompt-injection firewall, live GitHub check & eth_call simulation',
+    },
+    stream: {
+      title: 'Payroll Streams & Vesting',
+      subtitle: 'Continuous per-second tUSD8 vesting, cliff lockouts & atomic batch CoP',
+    },
+  };
 
-          <div className="flex flex-wrap items-center gap-2">
-            {account && (
-              <div className="hidden border border-rule bg-paper px-3 py-1.5 font-mono text-[11px] text-ink sm:block">
-                <span className="text-muted">tUSD8:</span>{' '}
-                <strong className="text-clearing">{tusd8Bal}</strong>
-                <span className="mx-2 text-ruleStrong">|</span>
-                <span className="text-muted">tQDAY:</span> <strong>{tqdayBal}</strong>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={syncFromChain}
-              title="Sync live QDay Aevum RPC state"
-              className="border border-ruleStrong bg-paper p-2 text-ink hover:border-ink hover:bg-subtle"
-            >
-              <IconRefresh className={`h-4 w-4 ${syncing ? 'animate-spin text-clearing' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={connectWallet}
-              className="inline-flex items-center gap-2 bg-ink px-4 py-2 text-xs font-semibold text-surface hover:bg-[#2c2c28]"
-            >
-              <IconWallet className="h-4 w-4" />
-              {account ? `${shortAddr(account)} (${chainId ?? 44005})` : 'Connect QDay Wallet'}
-            </button>
+  return (
+    <div className="flex min-h-screen bg-canvas text-ink">
+      {/* Fixed Desktop Left Sidebar (Mercury / Safe / Stripe B2B Shell) */}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-sidebar lg:flex">
+        <div className="flex h-14 items-center gap-2.5 border-b border-line px-4">
+          <div className="flex h-7 w-7 items-center justify-center rounded bg-ink text-white">
+            <AevumMark className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold tracking-tight text-ink">AevumPay</div>
+            <div className="font-mono text-[10px] text-muted">QDay · Chain {chainId ?? 44005}</div>
           </div>
         </div>
 
-        {/* Sharp Architectural Underline Tab Bar */}
-        <div className="border-t border-rule bg-paper">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
-            <nav className="flex flex-wrap" aria-label="Primary modules">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = tab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigateTab(item.id)}
-                    className={`inline-flex items-center gap-1.5 border-b-2 px-3.5 py-2.5 font-mono text-[11px] font-medium ${
-                      active
-                        ? 'border-ink bg-surface text-ink'
-                        : 'border-transparent text-muted hover:text-ink'
+        <nav className="flex-1 space-y-0.5 p-3" aria-label="Workspace navigation">
+          <div className="px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+            Treasury Desk
+          </div>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateTab(item.id)}
+                className={`flex w-full items-center justify-between rounded px-2.5 py-2 text-left text-[13px] font-medium ${
+                  active
+                    ? 'bg-brandTint text-brand'
+                    : 'text-secondary hover:bg-subtle hover:text-ink'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </span>
+                {item.badge !== undefined && (
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                      active ? 'bg-panel text-brand' : 'bg-canvas text-muted'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
-            <span className="py-2 font-mono text-[10px] uppercase tracking-wider text-muted">
-              Status:{' '}
-              <strong className={liveContractsConfigured ? 'text-clearing' : 'text-warn'}>
-                {liveContractsConfigured ? 'LIVE TESTNET' : 'SANDBOX'}
-              </strong>
-            </span>
+        {/* Pinned Sidebar Status & Legal Footer */}
+        <div className="border-t border-line p-3.5 text-[11px]">
+          <div className="rounded border border-line bg-panel p-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-ink">QDay Testnet</span>
+              <span className="font-mono text-[10px] font-medium text-ok">
+                {liveContractsConfigured ? 'LIVE' : 'SANDBOX'}
+              </span>
+            </div>
+            <div className="mt-1 font-mono text-[10px] text-muted">
+              Block {health?.latestBlock ? `#${Number(health.latestBlock).toLocaleString()}` : 'syncing...'}
+            </div>
+            <div className="mt-0.5 font-mono text-[10px] text-muted">
+              Relayer {health?.relayer ? `${health.relayer.tQDAY} tQDAY` : 'standby'}
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted">
+            <button
+              type="button"
+              onClick={() => setLegalDoc('terms')}
+              className="hover:text-ink hover:underline"
+            >
+              Terms
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalDoc('privacy')}
+              className="hover:text-ink hover:underline"
+            >
+              Privacy
+            </button>
+            <a
+              href={`${EXPLORER_BASE}/address/${PAYSTREAM_ADDRESS}#code`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 text-brand hover:underline"
+            >
+              Explorer
+              <IconExternal className="h-2.5 w-2.5" />
+            </a>
           </div>
         </div>
-      </header>
+      </aside>
 
-      {/* Main Content + Right Audit Ledger */}
-      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-8">
+      {/* Main Column: Compact 56px Top Utility Bar + Full-Width Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 border-b border-line bg-panel">
+          <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              {/* Compact brand mark shown only below lg */}
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-ink text-white lg:hidden">
+                <AevumMark className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-[15px] font-semibold tracking-tight text-ink">
+                  {pageMeta[tab].title}
+                </h1>
+                <p className="hidden truncate text-[11px] text-muted sm:block">
+                  {pageMeta[tab].subtitle}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {account && (
+                <div className="hidden rounded border border-line bg-sidebar px-2.5 py-1.5 font-mono text-[11px] text-ink md:block">
+                  <span className="text-muted">tUSD8</span>{' '}
+                  <strong className="text-ok">{tusd8Bal}</strong>
+                  <span className="mx-1.5 text-lineStrong">|</span>
+                  <span className="text-muted">tQDAY</span> <strong>{tqdayBal}</strong>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setActivityOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded border border-lineStrong bg-panel px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
+              >
+                <span>Activity</span>
+                <span className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-secondary">
+                  {logs.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={syncFromChain}
+                title="Refresh QDay Aevum on-chain state"
+                className="rounded border border-lineStrong bg-panel p-1.5 text-secondary hover:bg-subtle hover:text-ink"
+              >
+                <IconRefresh className={`h-4 w-4 ${syncing ? 'animate-spin text-brand' : ''}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={connectWallet}
+                className="inline-flex items-center gap-1.5 rounded bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937]"
+              >
+                <IconWallet className="h-3.5 w-3.5" />
+                <span>{account ? shortAddr(account) : 'Connect Wallet'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile / Tablet Single-Line Scrollable Nav (Hidden on Desktop lg+) */}
+          <div className="flex items-center gap-1 overflow-x-auto border-t border-line bg-sidebar px-4 py-1.5 lg:hidden">
+            {navItems.map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigateTab(item.id)}
+                  className={`shrink-0 rounded px-2.5 py-1.5 text-xs font-medium ${
+                    active ? 'bg-brandTint text-brand' : 'text-secondary hover:bg-subtle'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </header>
+
+        {/* Main Workspace Container */}
+        <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-5 sm:px-6">
           {toast && (
             <div
-              className={`flex items-center justify-between border px-4 py-2.5 text-xs ${
+              className={`flex items-center justify-between rounded border px-4 py-2.5 text-xs ${
                 toast.tone === 'err'
-                  ? 'border-danger bg-dangerBg text-danger'
+                  ? 'border-dangerBorder bg-dangerTint text-danger'
                   : toast.tone === 'ok'
-                    ? 'border-clearing bg-clearingBg text-clearing'
-                    : 'border-ink bg-surface text-ink'
+                    ? 'border-okBorder bg-okTint text-ok'
+                    : 'border-lineStrong bg-panel text-ink'
               }`}
             >
               <span className="font-medium">{toast.msg}</span>
               <button
                 type="button"
                 onClick={() => setToast(null)}
-                aria-label="Dismiss message"
+                aria-label="Dismiss notification"
                 className="ml-3 p-0.5 text-current hover:opacity-70"
               >
                 <IconClose className="h-3.5 w-3.5" />
@@ -1771,12 +1883,13 @@ export default function App() {
               payees={payees}
               agreements={agreements}
               streams={streams}
+              logs={logs}
               threatsBlocked={threatsBlocked}
               health={health}
               loading={initialLoading}
-              liveMode={liveContractsConfigured}
               completedTourSteps={completedTourSteps}
               onNavigate={navigateTab}
+              onOpenActivity={() => setActivityOpen(true)}
             />
           )}
 
@@ -1833,60 +1946,94 @@ export default function App() {
               onClaimFrozenPayout={handleClaimFrozenPayout}
             />
           )}
-        </div>
+        </main>
 
-        {/* Right Column: Live On-Chain Audit Ledger */}
-        <aside className="ledger-panel h-fit lg:sticky lg:top-28 lg:col-span-4">
-          <div className="flex items-center justify-between border-b border-rule px-4 py-3.5">
-            <h3 className="font-editorial text-lg font-medium text-ink">
-              On-Chain Audit Ledger
-            </h3>
-            <a
-              href={EXPLORER_BASE}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-clearing hover:underline"
-            >
-              Explorer
-              <IconExternal className="h-3 w-3" />
-            </a>
-          </div>
-
-          {initialLoading ? (
-            <div className="divide-y divide-rule">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="space-y-2 p-4">
-                  <div className="skeleton-bar h-3 w-36" />
-                  <div className="skeleton-bar h-2.5 w-full" />
-                </div>
-              ))}
+        {/* Compact Mobile Legal Footer */}
+        <footer className="border-t border-line bg-panel px-4 py-3 text-[11px] text-muted lg:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>AevumPay · QDay Aevum Testnet (44005)</span>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setLegalDoc('terms')}
+                className="font-medium text-ink hover:underline"
+              >
+                Terms of Use
+              </button>
+              <button
+                type="button"
+                onClick={() => setLegalDoc('privacy')}
+                className="font-medium text-ink hover:underline"
+              >
+                Privacy Policy
+              </button>
             </div>
-          ) : (
-            <div className="max-h-[580px] divide-y divide-rule overflow-y-auto">
+          </div>
+        </footer>
+      </div>
+
+      {/* Slide-Over On-Chain Activity Drawer */}
+      {activityOpen && (
+        <div
+          className="fixed inset-0 z-40 flex justify-end bg-[#111827]/40"
+          role="dialog"
+          aria-modal="true"
+          aria-label="On-Chain Audit Ledger"
+        >
+          <div className="flex h-full w-full max-w-md flex-col border-l border-line bg-panel">
+            <div className="flex h-14 items-center justify-between border-b border-line px-5">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">On-Chain Audit Ledger</h2>
+                <p className="text-[11px] text-muted">
+                  Chunked QDay Aevum logs + firewall events
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <a
+                  href={EXPLORER_BASE}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                >
+                  Explorer
+                  <IconExternal className="h-3 w-3" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setActivityOpen(false)}
+                  aria-label="Close activity drawer"
+                  className="rounded border border-line bg-canvas p-1.5 text-secondary hover:bg-subtle hover:text-ink"
+                >
+                  <IconClose className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 divide-y divide-line overflow-y-auto">
               {logs.map((entry) => (
                 <div
                   key={entry.id}
-                  className={`px-4 py-3 text-xs ${
-                    entry.status === 'blocked' ? 'bg-dangerBg' : 'bg-surface'
+                  className={`px-5 py-3 text-xs ${
+                    entry.status === 'blocked' ? 'bg-dangerTint' : 'bg-panel'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span
-                      className={`font-mono text-[11px] font-semibold ${
+                      className={`font-medium ${
                         entry.status === 'blocked'
                           ? 'text-danger'
                           : entry.status === 'info'
                             ? 'text-ink'
-                            : 'text-clearing'
+                            : 'text-ok'
                       }`}
                     >
                       {entry.action}
                     </span>
-                    <span className="shrink-0 font-mono text-[10px] text-faint">{entry.time}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-muted">{entry.time}</span>
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-muted">{entry.detail}</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-secondary">{entry.detail}</p>
                   <div className="mt-1.5 flex items-center justify-between">
-                    <span className="border border-rule bg-paper px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">
+                    <span className="rounded border border-line bg-sidebar px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted">
                       {entry.source}
                     </span>
                     {entry.txHash && (
@@ -1894,7 +2041,7 @@ export default function App() {
                         href={txLink(entry.txHash)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-[10px] text-clearing hover:underline"
+                        className="inline-flex items-center gap-1 font-mono text-[10px] text-brand hover:underline"
                       >
                         tx {entry.txHash.slice(0, 12)}...
                         <IconExternal className="h-2.5 w-2.5" />
@@ -1904,45 +2051,9 @@ export default function App() {
                 </div>
               ))}
             </div>
-          )}
-        </aside>
-      </main>
-
-      {/* Editorial Footer with Terms of Use (Offer) & Data/Privacy Policy */}
-      <footer className="mt-8 border-t border-rule bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 text-xs text-muted sm:px-6">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
-            <span className="font-semibold text-ink">AevumPay Clearinghouse</span>
-            <span>QDay Aevum Testnet (Chain 44005)</span>
-            <span>Shanghai EVM Verified</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 text-[11px]">
-            <button
-              type="button"
-              onClick={() => setLegalDoc('terms')}
-              className="font-medium text-ink underline-offset-2 hover:underline"
-            >
-              Terms of Use (Testnet Offer)
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalDoc('privacy')}
-              className="font-medium text-ink underline-offset-2 hover:underline"
-            >
-              Privacy & Data Policy
-            </button>
-            <a
-              href={`${EXPLORER_BASE}/address/${PAYSTREAM_ADDRESS}#code`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-mono text-clearing hover:underline"
-            >
-              Verified Source
-              <IconExternal className="h-3 w-3" />
-            </a>
           </div>
         </div>
-      </footer>
+      )}
 
       <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />
     </div>

@@ -37,18 +37,18 @@ export function AuditorTab({
   const currentMs = currentAg?.milestones[milestoneIdx] ?? currentAg?.milestones[0];
 
   const [deliverableText, setDeliverableText] = useState(
-    'Milestone complete: https://github.com/qday-io/aevum-starter-kit. All 11 Hardhat security tests pass and Shanghai EVM bytecode is verified (0 Cancun opcodes).'
+    'Milestone complete: https://github.com/qday-io/aevum-starter-kit. All 11 Hardhat tests pass and Shanghai EVM bytecode is verified (0 Cancun opcodes).'
   );
 
   const presets = [
     {
       label: 'Legit GitHub Repo (Live API)',
       msIdx: 0,
-      tone: 'clearing' as const,
-      text: 'Milestone complete: https://github.com/qday-io/aevum-starter-kit. All 11 Hardhat security tests pass and Shanghai EVM bytecode is verified on QDay Aevum (44005).',
+      tone: 'ok' as const,
+      text: 'Milestone complete: https://github.com/qday-io/aevum-starter-kit. All 11 Hardhat tests pass and Shanghai EVM bytecode is verified on QDay Aevum (44005).',
     },
     {
-      label: 'Over-Cap Milestone (Escalation)',
+      label: 'Over-Cap Milestone',
       msIdx: Math.min(1, (currentAg?.milestones.length ?? 1) - 1),
       tone: 'warn' as const,
       text: 'Delivered EIP-3009 relayer and E2E verification: https://github.com/qday-io/aevum-starter-kit, verified at https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483',
@@ -72,60 +72,52 @@ export function AuditorTab({
     : 0;
 
   return (
-    <div className="space-y-6">
-      <section className="ledger-panel p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule pb-4">
+    <div className="space-y-5">
+      <section className="app-panel p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
-              Module 03 | /api/agent/audit
-            </div>
-            <h2 className="font-editorial mt-1 text-2xl font-medium text-ink">
-              4-Layer AI Deliverable Auditor & Prompt-Injection Firewall
+            <h2 className="text-sm font-semibold text-ink">
+              4-Layer Deliverable Auditor (/api/agent/audit)
             </h2>
-            <p className="mt-1 text-xs text-muted">
-              L1 Stealth Injection Firewall (Unicode, HTML comments, Base64), L2 Live GitHub REST
-              API check, L3 On-Chain eth_call simulation, and L4 Scoped autonomous settlement.
+            <p className="mt-0.5 text-xs text-muted">
+              L1 Stealth Injection Firewall (Unicode, HTML comments, Base64), L2 GitHub REST API
+              verification, L3 On-Chain eth_call simulation, and L4 Scoped settlement.
             </p>
           </div>
           {auditResult && (
-            <span className="border border-rule bg-paper px-2.5 py-1 font-mono text-[10px] uppercase text-ink">
-              Engine: {auditResult.llmProvider}
+            <span className="rounded border border-line bg-sidebar px-2.5 py-1 font-mono text-[11px] text-secondary">
+              {auditResult.llmProvider}
             </span>
           )}
         </div>
 
-        {/* Target Selector */}
         {currentAg && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-                Target Agreement
-              </label>
+              <label className="block text-[11px] font-medium text-secondary">Agreement</label>
               <select
                 value={currentAg.id}
                 onChange={(e) => {
                   setAgreementId(Number(e.target.value));
                   setMilestoneIdx(0);
                 }}
-                className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink"
+                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink"
               >
                 {agreements.map((ag) => (
                   <option key={ag.id} value={ag.id}>
-                    Agreement #{ag.id} ({ag.payeeHandle}) | Cap {ag.agentPerTxCap}/tx | Rem{' '}
+                    Agreement #{ag.id} ({ag.payeeHandle}) · Cap {ag.agentPerTxCap}/tx · Left{' '}
                     {Math.max(0, ag.agentTotalCap - ag.agentSpent).toFixed(2)} tUSD8
-                    {ag.cancelled ? ' [CANCELLED]' : ''}
+                    {ag.cancelled ? ' [Cancelled]' : ''}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-                Target Milestone
-              </label>
+              <label className="block text-[11px] font-medium text-secondary">Milestone</label>
               <select
                 value={milestoneIdx}
                 onChange={(e) => setMilestoneIdx(Number(e.target.value))}
-                className="mt-1 w-full border border-ruleStrong bg-paper px-3 py-2 font-mono text-xs text-ink"
+                className="mt-1 w-full rounded border border-lineStrong bg-panel px-3 py-2 font-mono text-xs text-ink"
               >
                 {currentAg.milestones.map((ms) => (
                   <option key={ms.id} value={ms.id}>
@@ -137,11 +129,8 @@ export function AuditorTab({
           </div>
         )}
 
-        {/* Test Payloads */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
-            Test Payloads:
-          </span>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-medium text-muted">Payloads:</span>
           {presets.map((p) => (
             <button
               key={p.label}
@@ -150,12 +139,12 @@ export function AuditorTab({
                 setMilestoneIdx(p.msIdx);
                 setDeliverableText(p.text);
               }}
-              className={`border px-2.5 py-1 font-mono text-[11px] font-medium ${
-                p.tone === 'clearing'
-                  ? 'border-clearing bg-clearingBg text-clearing hover:bg-[#d8e8e2]'
+              className={`rounded border px-2.5 py-1 text-[11px] font-medium ${
+                p.tone === 'ok'
+                  ? 'border-okBorder bg-okTint text-ok hover:bg-[#DCFCE7]'
                   : p.tone === 'warn'
-                    ? 'border-warn bg-warnBg text-warn hover:bg-[#efe2ce]'
-                    : 'border-danger bg-dangerBg text-danger hover:bg-[#edd7d7]'
+                    ? 'border-warnBorder bg-warnTint text-warn hover:bg-[#FEF3C7]'
+                    : 'border-dangerBorder bg-dangerTint text-danger hover:bg-[#FEE2E2]'
               }`}
             >
               {p.label}
@@ -167,15 +156,15 @@ export function AuditorTab({
           rows={4}
           value={deliverableText}
           onChange={(e) => setDeliverableText(e.target.value)}
-          className="mt-3 w-full border border-ruleStrong bg-paper p-3 font-mono text-xs text-ink focus:border-ink focus:outline-none"
+          className="mt-3 w-full rounded border border-lineStrong bg-panel p-3 font-mono text-xs text-ink focus:border-brand focus:outline-none"
         />
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           {currentAg && currentMs && (
             <div className="font-mono text-[11px] text-muted">
-              Payout: <strong className="text-ink">{currentMs.amount.toFixed(2)} tUSD8</strong> |
-              Per-Tx Cap: <strong className="text-ink">{currentAg.agentPerTxCap.toFixed(2)}</strong>{' '}
-              | Budget Left: <strong className="text-clearing">{remainingBudget.toFixed(2)}</strong>
+              Amount <strong className="text-ink">{currentMs.amount.toFixed(2)} tUSD8</strong> · Cap{' '}
+              <strong className="text-ink">{currentAg.agentPerTxCap.toFixed(2)}</strong> · Budget
+              left <strong className="text-ok">{remainingBudget.toFixed(2)}</strong>
             </div>
           )}
           <button
@@ -190,21 +179,21 @@ export function AuditorTab({
                 executeOnChain: false,
               })
             }
-            className="bg-ink px-4 py-2 text-xs font-semibold text-surface hover:bg-[#2c2c28] disabled:opacity-50"
+            className="rounded bg-brand px-4 py-2 text-xs font-medium text-white hover:bg-brandHover disabled:opacity-50"
           >
-            {auditing ? 'Running L1-L4 Audit...' : 'Run 4-Layer Security Audit'}
+            {auditing ? 'Running 4-Layer Audit...' : 'Run Security Audit'}
           </button>
         </div>
 
-        {/* Loading Skeleton during Audit */}
+        {/* Loading Skeleton */}
         {auditing && (
-          <div className="mt-5 space-y-3 border-t border-rule pt-5">
-            <div className="border border-rule bg-paper p-4 space-y-2.5">
-              <div className="skeleton-bar h-4 w-56" />
+          <div className="mt-5 space-y-3 border-t border-line pt-5">
+            <div className="space-y-2 rounded border border-line bg-sidebar p-4">
+              <div className="skeleton-bar h-4 w-52" />
               <div className="skeleton-bar h-3 w-full" />
-              <div className="skeleton-bar h-3 w-4/5" />
+              <div className="skeleton-bar h-3 w-3/4" />
             </div>
-            <div className="divide-y divide-rule border border-rule bg-paper">
+            <div className="divide-y divide-line rounded border border-line bg-panel">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="flex items-center justify-between p-3.5">
                   <div className="skeleton-bar h-3.5 w-44" />
@@ -215,25 +204,25 @@ export function AuditorTab({
           </div>
         )}
 
-        {/* Audit Result Breakdown */}
+        {/* Audit Result */}
         {!auditing && auditResult && (
-          <div className="mt-5 space-y-4 border-t border-rule pt-5">
+          <div className="mt-5 space-y-4 border-t border-line pt-5">
             <div
-              className={`border p-4 text-xs ${
+              className={`rounded border p-4 text-xs ${
                 auditResult.injectionDetected
-                  ? 'border-danger bg-dangerBg text-ink'
+                  ? 'border-dangerBorder bg-dangerTint text-ink'
                   : auditResult.recommendedAction === 'APPROVE_WITHIN_CAP'
-                    ? 'border-clearing bg-clearingBg text-ink'
-                    : 'border-warn bg-warnBg text-ink'
+                    ? 'border-okBorder bg-okTint text-ink'
+                    : 'border-warnBorder bg-warnTint text-ink'
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 font-mono font-semibold">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
                 <span
                   className={`flex items-center gap-2 ${
                     auditResult.injectionDetected
                       ? 'text-danger'
                       : auditResult.recommendedAction === 'APPROVE_WITHIN_CAP'
-                        ? 'text-clearing'
+                        ? 'text-ok'
                         : 'text-warn'
                   }`}
                 >
@@ -242,21 +231,21 @@ export function AuditorTab({
                   ) : (
                     <IconShield className="h-4 w-4" />
                   )}
-                  VERDICT: {auditResult.recommendedAction}
+                  Verdict: {auditResult.recommendedAction}
                 </span>
-                <span className="text-[11px] text-muted">
-                  Confidence: {Math.round(auditResult.confidence * 100)}%
+                <span className="font-mono text-[11px] font-normal text-muted">
+                  Confidence {Math.round(auditResult.confidence * 100)}%
                 </span>
               </div>
-              <p className="mt-2 leading-relaxed text-ink">{auditResult.summary}</p>
+              <p className="mt-1.5 leading-relaxed text-secondary">{auditResult.summary}</p>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-rule bg-surface px-3 py-2 font-mono text-[11px]">
-                <span className="text-muted">auditReportHash:</span>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-panel px-3 py-2 font-mono text-[11px]">
+                <span className="text-muted">auditReportHash</span>
                 <span className="truncate text-ink">{auditResult.auditReportHash}</span>
               </div>
 
               {auditResult.flags.length > 0 && (
-                <ol className="mt-3 list-decimal space-y-1 pl-5 font-mono text-[11px] text-ink">
+                <ol className="mt-3 list-decimal space-y-1 pl-5 font-mono text-[11px] text-secondary">
                   {auditResult.flags.map((f, i) => (
                     <li key={`${f}-${i}`}>{f}</li>
                   ))}
@@ -268,32 +257,30 @@ export function AuditorTab({
                 currentMs &&
                 !currentAg.cancelled &&
                 currentMs.status !== 'RELEASED' && (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-clearing/25 pt-3">
-                    <span className="text-[11px] text-clearing">
-                      All layers cleared. Ready to settle{' '}
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-okBorder pt-3">
+                    <span className="text-xs text-ok">
+                      Cleared for scoped payout of{' '}
                       <strong className="font-mono">{currentMs.amount.toFixed(2)} tUSD8</strong> to{' '}
                       {currentAg.payeeHandle}.
                     </span>
                     <button
                       type="button"
                       onClick={() => onReleaseMilestone(currentAg.id, currentMs.id, true)}
-                      className="bg-clearing px-3.5 py-2 font-mono text-[11px] font-semibold text-surface hover:bg-[#083c2c]"
+                      className="rounded bg-ok px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#166534]"
                     >
-                      Execute Scoped AI Release
+                      Execute AI Release
                     </button>
                   </div>
                 )}
 
               {auditResult.executedTx && (
-                <div className="mt-3 flex items-center justify-between border border-clearing bg-surface px-3 py-2 font-mono text-[11px]">
-                  <span className="font-semibold text-clearing">
-                    Settled autonomously on-chain
-                  </span>
+                <div className="mt-3 flex items-center justify-between rounded border border-okBorder bg-panel px-3 py-2 font-mono text-[11px]">
+                  <span className="font-medium text-ok">Settled on-chain</span>
                   <a
                     href={auditResult.executedTx.explorerUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-clearing hover:underline"
+                    className="inline-flex items-center gap-1 text-brand hover:underline"
                   >
                     {auditResult.executedTx.hash.slice(0, 14)}...
                     <IconExternal className="h-3 w-3" />
@@ -302,64 +289,74 @@ export function AuditorTab({
               )}
             </div>
 
-            {/* Flat Layer Inspection Ledger */}
-            <div className="border border-rule bg-paper">
-              <div className="border-b border-rule px-4 py-2.5 font-mono text-[10px] uppercase tracking-wider text-muted">
-                Pipeline Layer Inspection
-              </div>
-              <div className="divide-y divide-rule">
-                {auditResult.layers.map((layer) => (
-                  <div key={layer.layer} className="px-4 py-3 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-semibold text-ink">{layer.layer}</span>
-                      <span
-                        className={`border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                          layer.status === 'block'
-                            ? 'border-danger bg-dangerBg text-danger'
-                            : layer.status === 'pass'
-                              ? 'border-clearing bg-clearingBg text-clearing'
-                              : 'border-warn bg-warnBg text-warn'
-                        }`}
-                      >
-                        {layer.status}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-muted">{layer.detail}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Verified Artifacts Table */}
-            {auditResult.artifacts.length > 0 && (
-              <div className="border border-rule bg-paper">
-                <div className="border-b border-rule px-4 py-2.5 font-mono text-[10px] uppercase tracking-wider text-muted">
-                  Off-Chain Artifact Verification
-                </div>
-                <div className="divide-y divide-rule">
-                  {auditResult.artifacts.map((art) => (
-                    <div key={art.url} className="px-4 py-3 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium text-ink">{art.summary}</span>
+            {/* Layer Table */}
+            <div className="overflow-hidden rounded border border-line bg-panel">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-line bg-sidebar text-[11px] font-medium text-muted">
+                    <th className="px-4 py-2 font-medium">Defense Layer</th>
+                    <th className="px-4 py-2 font-medium">Result</th>
+                    <th className="px-4 py-2 font-medium">Inspection Detail</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {auditResult.layers.map((layer) => (
+                    <tr key={layer.layer}>
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono font-medium text-ink">
+                        {layer.layer}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
                         <span
-                          className={`border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                            art.verified
-                              ? 'border-clearing bg-clearingBg text-clearing'
-                              : 'border-warn bg-warnBg text-warn'
+                          className={`rounded border px-2 py-0.5 font-mono text-[10px] font-medium uppercase ${
+                            layer.status === 'block'
+                              ? 'border-dangerBorder bg-dangerTint text-danger'
+                              : layer.status === 'pass'
+                                ? 'border-okBorder bg-okTint text-ok'
+                                : 'border-warnBorder bg-warnTint text-warn'
                           }`}
                         >
-                          {art.verified ? 'VERIFIED' : 'UNVERIFIED'}
+                          {layer.status}
                         </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-secondary">{layer.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {auditResult.artifacts.length > 0 && (
+              <div className="rounded border border-line bg-panel">
+                <div className="border-b border-line bg-sidebar px-4 py-2 text-[11px] font-medium text-muted">
+                  Off-Chain Artifact Checks
+                </div>
+                <div className="divide-y divide-line">
+                  {auditResult.artifacts.map((art) => (
+                    <div
+                      key={art.url}
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                    >
+                      <div>
+                        <div className="font-medium text-ink">{art.summary}</div>
+                        <a
+                          href={art.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] text-brand hover:underline"
+                        >
+                          {art.url}
+                          <IconExternal className="h-3 w-3" />
+                        </a>
                       </div>
-                      <a
-                        href={art.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] text-clearing hover:underline"
+                      <span
+                        className={`rounded border px-2 py-0.5 font-mono text-[10px] font-medium uppercase ${
+                          art.verified
+                            ? 'border-okBorder bg-okTint text-ok'
+                            : 'border-warnBorder bg-warnTint text-warn'
+                        }`}
                       >
-                        {art.url}
-                        <IconExternal className="h-3 w-3" />
-                      </a>
+                        {art.verified ? 'Verified' : 'Unverified'}
+                      </span>
                     </div>
                   ))}
                 </div>
