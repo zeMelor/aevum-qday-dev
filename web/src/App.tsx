@@ -52,6 +52,7 @@ import {
 } from './components/Icons';
 import { LegalModal, type LegalDoc } from './components/LegalModal';
 import { ReceiptModal } from './components/ReceiptModal';
+import { WalletModal, type WalletMode } from './components/WalletModal';
 import type {
   AgreementItem,
   AuditLogEntry,
@@ -164,6 +165,8 @@ export default function App() {
     setToast(null);
   }, []);
   const [account, setAccount] = useState<Address | null>(null);
+  const [walletMode, setWalletMode] = useState<WalletMode>(null);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [chainId, setChainId] = useState<number | null>(null);
   const [tqdayBal, setTqdayBal] = useState<string>('0.0000');
   const [tusd8Bal, setTusd8Bal] = useState<string>('0.00');
@@ -435,20 +438,21 @@ export default function App() {
     syncFromChain();
   }, [syncFromChain]);
 
-  const connectWallet = async () => {
+  const connectInjectedWallet = async () => {
     const eth = (
       window as unknown as {
         ethereum?: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
       }
     ).ethereum;
     if (!eth) {
-      notify('MetaMask or EVM wallet not detected. Read-only live data and sandbox controls remain active.', 'info');
+      notify('No browser wallet extension detected in this tab. Choose QDay Testnet Session instead.', 'info');
       return;
     }
     try {
       const accounts = (await eth.request({ method: 'eth_requestAccounts' })) as Address[];
       const addr = accounts[0];
       setAccount(addr);
+      setWalletMode('injected');
       try {
         await eth.request({
           method: 'wallet_switchEthereumChain',
@@ -477,6 +481,34 @@ export default function App() {
     }
   };
 
+  const connectDemoSession = async (addr: Address, role: WorkspaceRole) => {
+    setAccount(addr);
+    setWalletMode('demo');
+    setChainId(44005);
+    setWorkspaceRole(role);
+    setTab('overview');
+    await refreshBalances(addr);
+    notify(
+      `Loaded live QDay testnet session (${role === 'employer' ? 'Employer' : '@alice.dev'} · ${shortAddr(addr)}).`,
+      'ok'
+    );
+    addLog(
+      'Testnet Session Active',
+      `${shortAddr(addr)} (${role}) reading live QDay Aevum balances`,
+      'info',
+      'onchain'
+    );
+  };
+
+  const disconnectWallet = () => {
+    setAccount(null);
+    setWalletMode(null);
+    setChainId(null);
+    setTqdayBal('0.0000');
+    setTusd8Bal('0.00');
+    notify('Wallet session disconnected.', 'info');
+  };
+
   // ==================== HANDLERS ====================
 
   const handleRegisterPayee = async (data: {
@@ -500,7 +532,7 @@ export default function App() {
 
     const legalHash = keccak256(stringToBytes(data.legalName || norm.canonical));
 
-    if (liveContractsConfigured && account && PAYEE_REGISTRY_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYEE_REGISTRY_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         if (data.gasless && health?.relayerConfigured) {
@@ -613,7 +645,7 @@ export default function App() {
   };
 
   const handleRevokeToggle = async (handle: string, currentlyActive: boolean) => {
-    if (liveContractsConfigured && account && PAYEE_REGISTRY_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYEE_REGISTRY_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -657,7 +689,7 @@ export default function App() {
   };
 
   const handleAttestPayee = async (handle: string) => {
-    if (liveContractsConfigured && account && PAYEE_REGISTRY_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYEE_REGISTRY_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -690,7 +722,7 @@ export default function App() {
       return;
     }
 
-    if (liveContractsConfigured && account && PAYEE_REGISTRY_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYEE_REGISTRY_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -744,7 +776,7 @@ export default function App() {
       return;
     }
 
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -809,7 +841,7 @@ export default function App() {
       return;
     }
 
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -863,7 +895,7 @@ export default function App() {
       return;
     }
 
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -945,7 +977,7 @@ export default function App() {
     const total = input.milestones.reduce((s, m) => s + m.amount, 0);
     const expiresAt = Math.floor(Date.now() / 1000) + input.durationHours * 3600;
 
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS && PAYEE_REGISTRY_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS && PAYEE_REGISTRY_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const titles = input.milestones.map((m) => m.title);
@@ -1172,7 +1204,7 @@ export default function App() {
     const reportHash = (auditResult?.auditReportHash ??
       keccak256(stringToBytes(`AevumPay-${ag.id}-${ms.id}-${Date.now()}`))) as Hex;
 
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -1242,7 +1274,7 @@ export default function App() {
           : a
       )
     );
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       const ag = agreements.find((a) => a.id === agreementId);
       if (ag && !revoked && ag.agentRevoked) {
         try {
@@ -1270,7 +1302,7 @@ export default function App() {
   };
 
   const handleRevokeAgent = async (agreementId: number) => {
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -1298,7 +1330,7 @@ export default function App() {
   };
 
   const handleRevokeAllAgents = async () => {
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -1336,7 +1368,7 @@ export default function App() {
     if (!ag) return;
     const refund = Math.max(0, ag.totalFunded - ag.totalReleased);
 
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -1380,7 +1412,7 @@ export default function App() {
         `AEVUM_AGREEMENT_V2|${ag.payee}|${ag.payeeHandle}|${ag.agentPerTxCap}|${ag.agentTotalCap}|${Date.now()}`
       )
     );
-    if (account) {
+    if (account && walletMode === 'injected') {
       try {
         const walletClient = getWalletClient();
         const sig = await walletClient.signTypedData({
@@ -1510,7 +1542,7 @@ export default function App() {
     const cliffTime = now + Math.round((input.durationSec * input.cliffPct) / 100);
     const endTime = now + input.durationSec;
 
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS && PAYEE_REGISTRY_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS && PAYEE_REGISTRY_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const totalRaw = parseUnits(input.totalAmount.toFixed(6), TUSD8_DECIMALS);
@@ -1680,7 +1712,7 @@ export default function App() {
     const cliffTime = now + Math.round((input.durationSec * input.cliffPct) / 100);
     const endTime = now + input.durationSec;
 
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const amountsRaw = input.recipients.map((r) => parseUnits(r.amount.toFixed(6), TUSD8_DECIMALS));
@@ -1786,7 +1818,7 @@ export default function App() {
           notify(parseViemError(err), 'err');
           return;
         }
-      } else if (account) {
+      } else if (account && walletMode === 'injected') {
         try {
           const walletClient = getWalletClient();
           const hash = await walletClient.writeContract({
@@ -1827,7 +1859,7 @@ export default function App() {
     const p = payees.find((x) => x.handle.toLowerCase() === st.payeeHandle.toLowerCase());
     const payeeRevoked = p ? !p.active : false;
 
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -1878,7 +1910,7 @@ export default function App() {
       return;
     }
 
-    if (liveContractsConfigured && account && PAYSTREAM_ADDRESS) {
+    if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
         const hash = await walletClient.writeContract({
@@ -2101,11 +2133,16 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={connectWallet}
+                onClick={() => setWalletModalOpen(true)}
                 className="m-btn-primary"
               >
                 <IconWallet className="h-3.5 w-3.5" />
                 <span>{account ? shortAddr(account) : 'Connect wallet'}</span>
+                {walletMode === 'demo' && (
+                  <span className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px]">
+                    Demo
+                  </span>
+                )}
               </button>
             </div>
           </div>
@@ -2355,6 +2392,17 @@ export default function App() {
 
       <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />
       <ReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
+      <WalletModal
+        open={walletModalOpen}
+        account={account}
+        walletMode={walletMode}
+        tusd8Bal={tusd8Bal}
+        tqdayBal={tqdayBal}
+        onClose={() => setWalletModalOpen(false)}
+        onConnectInjected={connectInjectedWallet}
+        onConnectDemo={connectDemoSession}
+        onDisconnect={disconnectWallet}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   addrLink,
+  EXPLORER_BASE,
   PAYEE_REGISTRY_ADDRESS,
   PAYSTREAM_ADDRESS,
   shortAddr,
@@ -423,13 +424,20 @@ export function OverviewTab({
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-ink">Treasury</h1>
-          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-[11px] text-muted tabular-nums">
+          <a
+            href={EXPLORER_BASE}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-7 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-hairline bg-panel px-3 text-[12px] transition-colors hover:border-hairlineStrong"
+          >
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
-            <span>
-              QDay Aevum{' '}
+            <span className="font-medium text-ink">QDay Testnet</span>
+            <span className="h-3 w-px bg-hairline" />
+            <span className="font-mono text-[11.5px] text-muted tabular-nums">
               {health?.latestBlock ? `#${Number(health.latestBlock).toLocaleString('en-US')}` : '44005'}
             </span>
-          </div>
+            <IconExternal className="h-3 w-3 text-muted" />
+          </a>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
