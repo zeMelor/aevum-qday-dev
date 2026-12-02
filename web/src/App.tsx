@@ -53,11 +53,14 @@ import {
 import { LegalModal, type LegalDoc } from './components/LegalModal';
 import { ReceiptModal } from './components/ReceiptModal';
 import { WalletModal, type WalletMode } from './components/WalletModal';
+import { InvoiceModal } from './components/InvoiceModal';
+import { WalkthroughModal } from './components/WalkthroughModal';
 import type {
   AgreementItem,
   AuditLogEntry,
   AuditResult,
   CopStatus,
+  InvoiceDraft,
   PayeeEntry,
   ReceiptData,
   ServerHealth,
@@ -173,6 +176,9 @@ export default function App() {
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'ok' | 'err' } | null>(null);
   const [legalDoc, setLegalDoc] = useState<LegalDoc>(null);
   const [activeReceipt, setActiveReceipt] = useState<ReceiptData | null>(null);
+  const [invoicePayee, setInvoicePayee] = useState<PayeeEntry | null>(null);
+  const [incomingInvoice, setIncomingInvoice] = useState<InvoiceDraft | null>(null);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -437,6 +443,31 @@ export default function App() {
   useEffect(() => {
     syncFromChain();
   }, [syncFromChain]);
+
+  // Parse shareable ?invoice=1&handle=...&title=...&amount=... links on load
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('invoice') !== '1') return;
+    const handle = params.get('handle');
+    const amount = parseFloat(params.get('amount') || '0');
+    if (!handle || !amount || Number.isNaN(amount)) return;
+    const draft: InvoiceDraft = {
+      handle,
+      title: params.get('title') || 'Milestone deliverable',
+      amount,
+      notes: params.get('notes') || undefined,
+    };
+    setIncomingInvoice(draft);
+    setWorkspaceRole('employer');
+    setTab('escrow');
+    notify(`Loaded CoP invoice request from ${handle} (${amount.toFixed(2)} tUSD8).`, 'info');
+    try {
+      window.history.replaceState({}, '', window.location.pathname);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const connectInjectedWallet = async () => {
     const eth = (
@@ -2042,9 +2073,14 @@ export default function App() {
               <span className="h-1.5 w-1.5 rounded-full bg-ok" />
               QDay {chainId ?? 44005}
             </span>
-            <span className="rounded bg-soft px-1.5 py-0.5 font-mono text-[10px] text-secondary">
-              {verifiedCount > 0 ? `${verifiedCount}/5` : liveContractsConfigured ? 'LIVE' : 'DEMO'}
-            </span>
+            <button
+              type="button"
+              onClick={() => setWalkthroughOpen(true)}
+              className="rounded border border-hairline bg-panel px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink transition-colors hover:border-hairlineStrong"
+              title="Open interactive 5-step walkthrough"
+            >
+              Guide {verifiedCount}/5
+            </button>
           </div>
           <div className="mt-1 font-mono text-[10.5px]">
             {health?.latestBlock ? `Block #${Number(health.latestBlock).toLocaleString('en-US')}` : 'Syncing RPC...'}
@@ -2227,6 +2263,7 @@ export default function App() {
               onOpenActivity={() => setActivityOpen(true)}
               onExportCsv={handleExportCsv}
               onOpenReceipt={setActiveReceipt}
+              onOpenInvoiceModal={setInvoicePayee}
               onSubmitDeliverable={handleSubmitDeliverable}
               onClaimStream={handleClaimStream}
             />
@@ -2256,6 +2293,8 @@ export default function App() {
               loading={initialLoading}
               searchQuery={searchQuery}
               globalKillSwitchCount={globalKillSwitchCount}
+              incomingInvoice={incomingInvoice}
+              onClearIncomingInvoice={() => setIncomingInvoice(null)}
               onCreateAgreement={handleCreateAgreement}
               onSubmitDeliverable={handleSubmitDeliverable}
               onReleaseMilestone={handleReleaseMilestone}
@@ -2302,6 +2341,13 @@ export default function App() {
           <div className="flex items-center justify-between">
             <span>AevumPay · Chain 44005</span>
             <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setWalkthroughOpen(true)}
+                className="font-mono text-ink hover:underline"
+              >
+                Guide {verifiedCount}/5
+              </button>
               <button type="button" onClick={() => setLegalDoc('terms')} className="hover:text-ink">
                 Terms
               </button>
@@ -2402,6 +2448,42 @@ export default function App() {
         onConnectInjected={connectInjectedWallet}
         onConnectDemo={connectDemoSession}
         onDisconnect={disconnectWallet}
+      />
+      <InvoiceModal
+        open={Boolean(invoicePayee)}
+        payee={invoicePayee ?? undefined}
+        onClose={() => setInvoicePayee(null)}
+        onCopyLink={(inv) => {
+          addLog(
+            'Invoice Link Created',
+            `${inv.handle} requested ${inv.amount.toFixed(2)} tUSD8 for "${inv.title}"`,
+            'info',
+            'sandbox'
+          );
+          notify(`Copied CoP payment request link for ${inv.handle}.`, 'ok');
+        }}
+        onOpenAsEmployer={(inv) => {
+          setIncomingInvoice(inv);
+          setWorkspaceRole('employer');
+          setTab('escrow');
+          addLog(
+            'Incoming Invoice Verified (CoP)',
+            `Prefilled Escrow from ${inv.handle} (${inv.amount.toFixed(2)} tUSD8)`,
+            'ok',
+            'firewall'
+          );
+          notify(`Opened employer view with CoP-verified invoice from ${inv.handle}.`, 'ok');
+        }}
+      />
+      <WalkthroughModal
+        open={walkthroughOpen}
+        completedSteps={completedTourSteps}
+        onClose={() => setWalkthroughOpen(false)}
+        onJump={(targetTab, targetRole) => {
+          if (targetRole) setWorkspaceRole(targetRole);
+          setTab(targetTab);
+          setToast(null);
+        }}
       />
     </div>
   );

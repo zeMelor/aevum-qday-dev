@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Address } from 'viem';
 import { PAYSTREAM_ADDRESS, shortAddr } from '../lib/aevum';
-import { IconExternal, IconPlus, IconReceipt, IconRotate, IconSlash } from './Icons';
+import { IconClose, IconExternal, IconPlus, IconReceipt, IconRotate, IconSlash } from './Icons';
 import { AddressChip, avatarToneClass, milestonePill, StatusPill } from './UiPrimitives';
-import type { AgreementItem, PayeeEntry, ReceiptData } from '../types';
+import type { AgreementItem, InvoiceDraft, PayeeEntry, ReceiptData } from '../types';
 
 function initials(handle: string): string {
   const c = handle.replace(/^@/, '');
@@ -19,6 +19,8 @@ interface EscrowTabProps {
   loading: boolean;
   searchQuery: string;
   globalKillSwitchCount: number;
+  incomingInvoice: InvoiceDraft | null;
+  onClearIncomingInvoice: () => void;
   onCreateAgreement: (input: {
     payeeHandle: string;
     payeeWallet: Address;
@@ -52,6 +54,8 @@ export function EscrowTab({
   loading,
   searchQuery,
   globalKillSwitchCount,
+  incomingInvoice,
+  onClearIncomingInvoice,
   onCreateAgreement,
   onSubmitDeliverable,
   onReleaseMilestone,
@@ -86,6 +90,27 @@ export function EscrowTab({
   const [openPrKey, setOpenPrKey] = useState<string | null>(null);
   const [prDrafts, setPrDrafts] = useState<Record<string, string>>({});
 
+  useEffect(() => {
+    if (!incomingInvoice) return;
+    setShowCreate(true);
+    const matched = payees.find(
+      (p) => p.handle.toLowerCase() === incomingInvoice.handle.toLowerCase()
+    );
+    if (matched) setSelectedHandle(matched.handle);
+    const amt = Math.max(0.05, Number(incomingInvoice.amount) || 0.5);
+    const titleWithRef = incomingInvoice.notes
+      ? `${incomingInvoice.title} (${incomingInvoice.notes})`
+      : incomingInvoice.title;
+    setDraftMilestones([{ title: titleWithRef, amount: amt }]);
+    setPerTxCap(amt);
+    setTotalCap(amt);
+  }, [incomingInvoice, payees]);
+
+  const invoiceMatchedPayee = incomingInvoice
+    ? payees.find((p) => p.handle.toLowerCase() === incomingInvoice.handle.toLowerCase())
+    : undefined;
+  const invoiceCopValid = Boolean(invoiceMatchedPayee && invoiceMatchedPayee.active);
+
   const selectedPayee = payees.find((p) => p.handle === selectedHandle) ?? payees[0];
   const draftTotal = draftMilestones.reduce((s, m) => s + (Number(m.amount) || 0), 0);
 
@@ -104,6 +129,7 @@ export function EscrowTab({
         gasless: gaslessCreate,
       });
       setShowCreate(false);
+      onClearIncomingInvoice();
     } finally {
       setBusy(false);
     }
@@ -136,7 +162,11 @@ export function EscrowTab({
             onClick={() => setShowCreate((v) => !v)}
             className="m-btn-primary"
           >
-            <IconPlus className="h-3.5 w-3.5" />
+            {showCreate ? (
+              <IconClose className="h-3.5 w-3.5" />
+            ) : (
+              <IconPlus className="h-3.5 w-3.5" />
+            )}
             {showCreate ? 'Close' : 'New escrow'}
           </button>
         </div>
@@ -145,6 +175,37 @@ export function EscrowTab({
       {/* New Escrow Form */}
       {showCreate && (
         <section className="m-card p-6">
+          {incomingInvoice && (
+            <div
+              className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-3.5 py-2.5 text-[12px] ${
+                invoiceCopValid
+                  ? 'border-[#CBEBD9] bg-okTint text-ink'
+                  : 'border-[#F5C6C6] bg-dangerTint text-danger'
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusPill
+                  label={invoiceCopValid ? 'CoP verified invoice' : 'CoP check failed'}
+                  tone={invoiceCopValid ? 'ok' : 'danger'}
+                />
+                <span>
+                  Payment request from <span className="font-mono font-medium">{incomingInvoice.handle}</span>
+                  {' · '}
+                  <span className="font-mono">{incomingInvoice.amount.toFixed(2)} tUSD8</span>
+                  {incomingInvoice.notes ? ` · ${incomingInvoice.notes}` : ''}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onClearIncomingInvoice}
+                aria-label="Clear invoice banner"
+                className="p-0.5 text-muted hover:text-ink"
+              >
+                <IconClose className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
             <h2 className="text-[14px] font-semibold text-ink">New milestone escrow</h2>
             <div className="flex rounded-[7px] bg-soft p-0.5 text-[12px]">

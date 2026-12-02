@@ -34,6 +34,7 @@ interface OverviewTabProps {
   onOpenActivity: () => void;
   onExportCsv: () => void;
   onOpenReceipt: (receipt: ReceiptData) => void;
+  onOpenInvoiceModal: (payee: PayeeEntry) => void;
   onSubmitDeliverable: (agreementId: number, milestoneIdx: number, uri: string) => Promise<void>;
   onClaimStream: (streamId: number, claimableAmount: number) => Promise<void>;
 }
@@ -58,6 +59,7 @@ export function OverviewTab({
   onOpenActivity,
   onExportCsv,
   onOpenReceipt,
+  onOpenInvoiceModal,
   onSubmitDeliverable,
   onClaimStream,
 }: OverviewTabProps) {
@@ -134,6 +136,16 @@ export function OverviewTab({
               <IconDownload className="h-3.5 w-3.5" />
               Export CSV
             </button>
+            {activeProfile && (
+              <button
+                type="button"
+                onClick={() => onOpenInvoiceModal(activeProfile)}
+                className="m-btn-primary"
+              >
+                <IconReceipt className="h-3.5 w-3.5" />
+                Request payment
+              </button>
+            )}
           </div>
         </div>
 

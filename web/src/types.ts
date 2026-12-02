@@ -4,6 +4,14 @@ import type { ServerAuditResponse } from './lib/aiAuditor';
 export type Tab = 'overview' | 'cop' | 'escrow' | 'auditor' | 'stream';
 export type WorkspaceRole = 'employer' | 'contractor';
 
+export interface InvoiceDraft {
+  handle: string;
+  wallet?: string;
+  title: string;
+  amount: number;
+  notes?: string;
+}
+
 export interface ReceiptData {
   id: string;
   kind: 'Escrow Milestone' | 'Payroll Stream' | 'Escrow Agreement';
