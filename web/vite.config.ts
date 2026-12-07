@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   handleAudit,
+  handleAutonomous,
   handleHealth,
   handleRelayAgreement,
   handleRelayClaim,
@@ -55,6 +56,12 @@ function aevumApiPlugin(env: Record<string, string>): Plugin {
             const body = (await readJsonBody(req)) as Record<string, unknown>;
             if (url === '/agent/audit') {
               const out = await handleAudit(body as unknown as Parameters<typeof handleAudit>[0]);
+              return sendJson(res, out.status, out.body);
+            }
+            if (url === '/agent/autonomous') {
+              const out = await handleAutonomous(
+                body as unknown as Parameters<typeof handleAutonomous>[0]
+              );
               return sendJson(res, out.status, out.body);
             }
             if (url === '/relay/register-payee') {

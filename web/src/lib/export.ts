@@ -82,7 +82,7 @@ export function exportTreasuryCsv(
   const a = document.createElement('a');
   const stamp = new Date().toISOString().slice(0, 10);
   a.href = url;
-  a.download = `aevumpay-qday-ledger-${stamp}.csv`;
+  a.download = `payclear-qday-ledger-${stamp}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

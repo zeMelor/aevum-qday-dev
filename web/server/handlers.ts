@@ -12,6 +12,11 @@ import {
   TUSD8_ADDRESS,
 } from './chain';
 import { runFourLayerAudit, type AuditRequestPayload } from './auditor';
+import {
+  runAutonomousCycle,
+  runRedTeamBenchmark,
+  type AutonomousRequestPayload,
+} from './autonomous';
 
 export interface JsonResult {
   status: number;
@@ -76,6 +81,22 @@ export async function handleHealth(): Promise<JsonResult> {
 export async function handleAudit(body: AuditRequestPayload): Promise<JsonResult> {
   try {
     const result = await runFourLayerAudit(body);
+    return { status: 200, body: result };
+  } catch (err) {
+    return { status: 400, body: { error: (err as Error).message } };
+  }
+}
+
+export async function handleAutonomous(body: AutonomousRequestPayload): Promise<JsonResult> {
+  try {
+    if (body?.mode === 'redteam') {
+      const result = await runRedTeamBenchmark();
+      return { status: 200, body: result };
+    }
+    const result = await runAutonomousCycle({
+      directive: body?.directive,
+      dryRun: body?.dryRun !== false,
+    });
     return { status: 200, body: result };
   } catch (err) {
     return { status: 400, body: { error: (err as Error).message } };

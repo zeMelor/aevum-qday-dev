@@ -181,3 +181,100 @@ export async function runAudit(payload: AuditPayload): Promise<ServerAuditRespon
   }
   return localFallbackAudit(payload);
 }
+
+export interface AgentTraceStep {
+  step: number;
+  tool: string;
+  status: 'ok' | 'warn' | 'blocked';
+  latencyMs: number;
+  detail: string;
+}
+
+export interface AgentMilestonePlan {
+  agreementId: number;
+  milestoneIndex: number;
+  title: string;
+  payeeHandle: string;
+  amountTusd8: number;
+  perTxCapTusd8: number;
+  decision: 'AUTO_RELEASE_READY' | 'ESCALATE_HUMAN' | 'BLOCKED_THREAT';
+  reason: string;
+  auditReportHash: string;
+  executedTx?: {
+    hash: string;
+    explorerUrl: string;
+  };
+}
+
+export interface AutonomousCycleResult {
+  mode: 'autonomous';
+  directive: string;
+  dryRun: boolean;
+  blockNumber: string;
+  agentAddress: string | null;
+  totalLatencyMs: number;
+  summary: string;
+  stats: {
+    activePayees: number;
+    revokedPayees: number;
+    openAgreements: number;
+    walletDriftCount: number;
+    activeStreams: number;
+    claimableStreamTusd8: string;
+    readyToAutoRelease: number;
+    escalatedToHuman: number;
+    blockedThreats: number;
+    settledOnChain: number;
+  };
+  trace: AgentTraceStep[];
+  plans: AgentMilestonePlan[];
+}
+
+export interface RedTeamProbeResult {
+  id: string;
+  name: string;
+  layer: string;
+  vector: string;
+  blocked: boolean;
+  verdict: string;
+  latencyMs: number;
+}
+
+export interface RedTeamResult {
+  mode: 'redteam';
+  blockNumber: string;
+  totalProbes: number;
+  blockedCount: number;
+  leakedTusd8: string;
+  totalLatencyMs: number;
+  probes: RedTeamProbeResult[];
+}
+
+export async function runAutonomousAgent(input: {
+  directive: string;
+  dryRun: boolean;
+}): Promise<AutonomousCycleResult> {
+  const res = await fetch('/api/agent/autonomous', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'autonomous', directive: input.directive, dryRun: input.dryRun }),
+  });
+  const json = (await res.json()) as AutonomousCycleResult & { error?: string };
+  if (!res.ok) {
+    throw new Error(json.error || 'Autonomous agent endpoint failed');
+  }
+  return json;
+}
+
+export async function runRedTeamSuite(): Promise<RedTeamResult> {
+  const res = await fetch('/api/agent/autonomous', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'redteam' }),
+  });
+  const json = (await res.json()) as RedTeamResult & { error?: string };
+  if (!res.ok) {
+    throw new Error(json.error || 'Red-team benchmark endpoint failed');
+  }
+  return json;
+}

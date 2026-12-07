@@ -479,7 +479,7 @@ export function OverviewTab({
         <section className="m-card flex flex-col justify-between p-6 lg:col-span-7">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-[13px] font-medium text-secondary">AevumPay balance</span>
+              <span className="text-[13px] font-medium text-secondary">PayClear balance</span>
               <span className="font-mono text-[11px] text-muted">14d forecast</span>
             </div>
 

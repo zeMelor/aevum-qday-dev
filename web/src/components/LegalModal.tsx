@@ -34,7 +34,7 @@ export function LegalModal({ doc, onClose }: LegalModalProps) {
         {doc === 'terms' ? (
           <div className="space-y-3.5 border-t border-hairline pt-4 text-[13px] leading-relaxed text-secondary">
             <p>
-              <strong className="font-medium text-ink">1. Testnet Environment.</strong> AevumPay
+              <strong className="font-medium text-ink">1. Testnet Environment.</strong> PayClear
               connects to verified smart contracts on QDay Aevum Testnet (Chain ID 44005) using
               test tokens (tQDAY and tUSD8) with zero monetary value.
             </p>
@@ -60,7 +60,7 @@ export function LegalModal({ doc, onClose }: LegalModalProps) {
           <div className="space-y-3.5 border-t border-hairline pt-4 text-[13px] leading-relaxed text-secondary">
             <p>
               <strong className="font-medium text-ink">1. Zero Cookies & Zero Trackers.</strong>{' '}
-              AevumPay does not place advertising cookies, run third-party analytics trackers, or
+              PayClear does not place advertising cookies, run third-party analytics trackers, or
               sell telemetry.
             </p>
             <p>

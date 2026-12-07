@@ -1233,7 +1233,7 @@ export default function App() {
     }
 
     const reportHash = (auditResult?.auditReportHash ??
-      keccak256(stringToBytes(`AevumPay-${ag.id}-${ms.id}-${Date.now()}`))) as Hex;
+      keccak256(stringToBytes(`PayClear-${ag.id}-${ms.id}-${Date.now()}`))) as Hex;
 
     if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
@@ -1999,7 +1999,7 @@ export default function App() {
         {/* Clean Brand Wordmark (No Boxed Icon-Square, No Tagline Bloat) */}
         <div className="flex h-14 items-center gap-2.5 px-5">
           <AevumMark className="h-[19px] w-[19px] text-ink" />
-          <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">AevumPay</span>
+          <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">PayClear</span>
         </div>
 
         {/* Workspace Role Switcher (Employer | Contractor) */}
@@ -2127,7 +2127,7 @@ export default function App() {
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <div className="flex items-center gap-2 lg:hidden">
                 <AevumMark className="h-[18px] w-[18px] text-ink" />
-                <span className="text-[14px] font-semibold text-ink">AevumPay</span>
+                <span className="text-[14px] font-semibold text-ink">PayClear</span>
               </div>
 
               <div className="relative hidden max-w-xs flex-1 sm:block">
@@ -2316,6 +2316,14 @@ export default function App() {
               aiAgentAvailable={Boolean(health?.aiAgentConfigured)}
               onRunAudit={handleRunAudit}
               onReleaseMilestone={handleReleaseMilestone}
+              onAutonomousLogged={(action, detail, blocked, txHash, settled) => {
+                addLog(action, detail, blocked ? 'blocked' : 'ok', settled ? 'onchain' : 'firewall', txHash);
+                markTourStep(3);
+                if (settled) {
+                  notify(detail, 'ok');
+                  void syncFromChain();
+                }
+              }}
             />
           )}
 
@@ -2339,7 +2347,7 @@ export default function App() {
         {/* Mobile Legal Footer */}
         <footer className="border-t border-hairline px-5 py-3 text-[11px] text-muted lg:hidden">
           <div className="flex items-center justify-between">
-            <span>AevumPay · Chain 44005</span>
+            <span>PayClear · Chain 44005</span>
             <div className="flex items-center gap-4">
               <button
                 type="button"

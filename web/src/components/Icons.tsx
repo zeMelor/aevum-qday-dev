@@ -2,13 +2,20 @@ import type { SVGProps } from 'react';
 
 type IconProps = SVGProps<SVGSVGElement>;
 
-/** Clean minimalist monochrome emblem for AevumPay */
+/** Clean minimalist monochrome emblem for PayClear */
 export function AevumMark(props: IconProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
       <circle cx="12" cy="12" r="9.25" />
-      <path d="M8.5 16L12 8l3.5 8" />
-      <path d="M9.8 13.4h4.4" />
+      <path d="M9.6 16.4V7.8h3.1a2.55 2.55 0 0 1 0 5.1H9.6" />
     </svg>
   );
 }

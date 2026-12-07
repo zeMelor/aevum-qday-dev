@@ -1,19 +1,33 @@
-# AevumPay — Confirmation of Payee, Gasless EIP-3009 Payroll & AI-Guarded Escrow on QDay Aevum
+# PayClear — Confirmation of Payee, Gasless EIP-3009 Payroll & Autonomous AI-Guarded Escrow on QDay Aevum
 
 > Built for **Aevum Builder Challenge #1 (QDay)** (`https://dorahacks.io/hackathon/qday`)  
-> **Tracks:** `Payroll and Vesting` · `Confirmation of Payee` · `Native AI Assistants`  
-> **Network:** QDay Aevum Testnet (`Chain ID 44005`) · Settlement Asset: `tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`, 6 decimals, EIP-3009)
+> **Primary Track:** `Payroll and Vesting` · **Secondary Coverage:** `Confirmation of Payee` · `Native AI Assistants` · `Invoice Payments`  
+> **Network:** QDay Aevum Testnet (`Chain ID 44005`) · Settlement Asset: `tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`, 6 decimals, EIP-3009)  
+> **Security & Scope Disclosure:** See [docs/SECURITY_AND_LIMITS.md](docs/SECURITY_AND_LIMITS.md)
 
 ---
 
-## Why AevumPay?
+## Why PayClear?
 
 Crypto payroll and autonomous AI-assisted contractor payouts fail in production for three real reasons:
 1. **Address Poisoning & Homoglyph Spoofing:** One wrong character or visually identical Unicode handle redirects an entire treasury payout irreversibly.
 2. **Gas & UX Friction:** Requiring employers, contractors, and employees to acquire native gas (`tQDAY`) before onboarding or claiming salary breaks mainstream adoption.
 3. **Runaway / Prompt-Injected AI Agents:** Giving an AI agent raw treasury access turns a hidden HTML comment or Base64 string in a contractor's PR description into a full wallet drain.
 
-**AevumPay** solves all three natively on **QDay Aevum** using a unified, Shanghai-verified smart contract architecture, a tamper-proof EIP-3009 gasless relayer, and a 4-layer AI Deliverable Auditor.
+**PayClear** solves all three natively on **QDay Aevum** using a unified, Shanghai-verified smart contract suite (`PayeeRegistry` + `AevumPayStream`), a tamper-proof EIP-3009 gasless relayer, a 4-layer AI Deliverable Auditor, and a live Autonomous Treasury Agent with an on-chain 5-attack Red-Team benchmark.
+
+---
+
+## How PayClear Differs from Generic Spend-Cap / Invoice Demos
+
+| Dimension | Typical AI Spend-Cap / Invoice Demo | PayClear on QDay Aevum |
+| --- | --- | --- |
+| **Core Scope** | Single invoice link or simple daily cap | Full B2B clearinghouse: **Payroll Streaming + Cliff Vesting + Milestone Escrow + CoP v2 + Shareable Invoices** |
+| **EIP-3009 Security** | Standard `receiveWithAuthorization` (relayer can swap auxiliary params) | **Parameter-Bound Deterministic Nonces** (`agreementFundingNonce` / `streamFundingNonce`) lock every deal term cryptographically |
+| **Identity & Recovery** | Simple address book or off-chain check | **On-chain EVM Anti-Homoglyph CoP**, live payout-time enforcement, emergency `revokePayee`, `rotateWallet`, `sync*PayeeWallet`, & `frozenStreamPayouts` recovery |
+| **AI Agent Safety** | Unfiltered LLM prompt or single cap | **L1 Stealth Prompt-Injection Firewall** (zero-width Unicode + HTML comments + Base64) + **L2 Live GitHub API** + **L3 Live QDay `eth_call`** + **Per-Tx / Total / Expiry / O(1) Global Kill-Switch** |
+| **Autonomous Verification** | Static mock demo | Live **5-step Autonomous Treasury Runner** + **Live 5-Attack Red-Team Benchmark** hitting real QDay Aevum RPC (`44005`) |
+| **Two-Sided UX & Accounting** | Single wallet form | Dual **`Employer \| Contractor`** workspace, inline `Submit PR`, dynamic **`Batch Pay + Paste CSV`**, RFC-4180 **`Export CSV`**, & printable **`Settlement Receipts`** |
 
 ---
 
@@ -62,12 +76,16 @@ flowchart LR
 - **L3 · On-Chain Guardrail Simulation:** Runs `publicClient.simulateContract` against `AevumPayStream.releaseMilestone` on QDay Aevum RPC before broadcasting.
 - **L4 · Autonomous Scoped Settlement:** Server AI agent wallet signs and executes `releaseMilestone` on QDay Aevum without MetaMask when within per-tx and cumulative caps, storing deterministic `keccak256(auditReport)` on-chain via `auditReportHash`.
 
-### 4. End-to-End Employer & Contractor Workspace (`web/src/`)
-- **Dual-Mode Workspace (`Employer | Contractor`):** Employers manage locked treasury, CoP registry, AI escrow guardrails, and continuous payroll streams; contractors switch into **Contractor Desk** to view incoming balance, copy/verify CoP identity, submit PR deliverable URIs on-chain (`submitDeliverable`), and withdraw vested `tUSD8` gaslessly.
+### 4. Live Autonomous Treasury Agent & 5-Attack Red-Team Benchmark (`web/server/autonomous.ts`)
+- **Autonomous Payroll Runner (`POST /api/agent/autonomous`, `mode: "autonomous"`):** Executes an observable 5-step tool pipeline live on QDay Aevum (`cop.scan_registry` -> `escrow.inspect_guardrails` -> `stream.check_vesting` -> `auditor.simulate_milestones` -> `settlement.plan_dry_run / execute_scoped`), detecting rotated-wallet drift, simulating releases via `eth_call`, escalating over-cap milestones to humans, and optionally settling safe within-cap milestones live on-chain.
+- **Adversarial Red-Team Benchmark (`mode: "redteam"`):** Fires 5 live exploit probes (Cyrillic homoglyph spoof, address poisoning recipient swap, zero-width Unicode injection, hidden HTML comment + Base64 drain, and unauthorized/over-cap EVM release) against deployed QDay contracts and L1 Firewall, reporting exact EVM reverts, latencies, and `0.00 tUSD8 leaked`.
+
+### 5. End-to-End Employer & Contractor Workspace (`web/src/`)
+- **Dual-Mode Workspace (`Employer | Contractor`):** Employers manage locked treasury, CoP registry, AI escrow guardrails, and continuous payroll streams; contractors switch into **Contractor Desk** to view incoming balance, copy/verify CoP identity, generate **Shareable CoP Invoice Links (`Request payment`)**, submit PR deliverable URIs on-chain (`submitDeliverable`), and withdraw vested `tUSD8` gaslessly.
 - **Compromised Wallet Recovery (`Revoke -> Rotate -> Sync`):** Emergency `revokePayee` freezes payouts immediately; `rotateWallet` rebinds the handle to a fresh wallet, and active escrows/streams surface a 1-click `Sync wallet` action (`syncAgreementPayeeWallet` / `syncStreamPayeeWallet`).
 - **Dynamic Atomic Batch Payroll + CSV Paste:** Editable batch payroll table with `Paste CSV` (`handle, amount` or `handle, wallet, amount`), live per-row CoP status indicators, and a 1-click spoof-revert test.
-- **Institutional Accounting (`Export CSV` & Printable `Settlement Receipts`):** One-click RFC-4180 ledger export (`aevumpay-qday-ledger-YYYY-MM-DD.csv`) plus printable/copyable Settlement Receipt modals carrying `auditReportHash`, CoP legal entity hash, and QDay Explorer links.
-- **Interactive Responsive Analytics:** Pixel-exact `ResizeObserver` SVG Treasury (with `Total / Escrow / Streams` toggle + 14-day runoff forecast) and continuous Vesting schedule charts with live hover scrubbing.
+- **Institutional Accounting (`Export CSV` & Printable `Settlement Receipts`):** One-click RFC-4180 ledger export (`payclear-qday-ledger-YYYY-MM-DD.csv`) plus printable/copyable Settlement Receipt modals carrying `auditReportHash`, CoP legal entity hash, and QDay Explorer links.
+- **Interactive Responsive Analytics & Walkthrough (`Guide 0/5`):** Pixel-exact `ResizeObserver` SVG Treasury (with `Total / Escrow / Streams` toggle + 14-day runoff forecast) and continuous Vesting schedule charts, plus a clickable 5-step interactive verification walkthrough and zero-extension **QDay Testnet Session** modal.
 
 ---
 

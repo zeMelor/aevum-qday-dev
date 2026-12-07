@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
 import { IconAlert, IconExternal, IconShield } from './Icons';
+import { StatusPill } from './UiPrimitives';
+import {
+  runAutonomousAgent,
+  runRedTeamSuite,
+  type AutonomousCycleResult,
+  type RedTeamResult,
+} from '../lib/aiAuditor';
 import type { AgreementItem, AuditResult } from '../types';
+
+type AuditSubView = 'deliverable' | 'autonomous' | 'redteam';
 
 interface AuditorTabProps {
   agreements: AgreementItem[];
@@ -14,6 +23,7 @@ interface AuditorTabProps {
     executeOnChain: boolean;
   }) => Promise<void>;
   onReleaseMilestone: (agreementId: number, milestoneIdx: number, viaAi: boolean) => Promise<void>;
+  onAutonomousLogged?: (action: string, detail: string, blocked: boolean, txHash?: string, settled?: boolean) => void;
 }
 
 const DEFAULT_DELIVERABLE =
@@ -26,7 +36,21 @@ export function AuditorTab({
   aiAgentAvailable,
   onRunAudit,
   onReleaseMilestone,
+  onAutonomousLogged,
 }: AuditorTabProps) {
+  const [subView, setSubView] = useState<AuditSubView>('deliverable');
+  const [directive, setDirective] = useState(
+    'Scan active escrows, verify CoP & deliverables, simulate releases within AI cap, escalate over-cap milestones.'
+  );
+  const [dryRun, setDryRun] = useState(true);
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentResult, setAgentResult] = useState<AutonomousCycleResult | null>(null);
+  const [agentError, setAgentError] = useState<string | null>(null);
+
+  const [redTeamBusy, setRedTeamBusy] = useState(false);
+  const [redTeamResult, setRedTeamResult] = useState<RedTeamResult | null>(null);
+  const [redTeamError, setRedTeamError] = useState<string | null>(null);
+
   const firstActive = agreements.find((a) => !a.cancelled) ?? agreements[0];
   const [agreementId, setAgreementId] = useState<number>(firstActive?.id ?? 2);
   const currentAg = agreements.find((a) => a.id === agreementId) ?? firstActive;
@@ -83,10 +107,95 @@ export function AuditorTab({
     ? Math.max(0, currentAg.agentTotalCap - currentAg.agentSpent)
     : 0;
 
+  const handleRunAutonomous = async () => {
+    setAgentBusy(true);
+    setAgentError(null);
+    try {
+      const res = await runAutonomousAgent({ directive, dryRun });
+      setAgentResult(res);
+      const firstTx = res.plans.find((p) => p.executedTx)?.executedTx?.hash;
+      onAutonomousLogged?.(
+        res.stats.settledOnChain > 0
+          ? 'Autonomous Agent Settled On-Chain'
+          : 'Autonomous Agent Sweep (Dry-Run)',
+        res.summary,
+        res.stats.blockedThreats > 0,
+        firstTx,
+        res.stats.settledOnChain > 0
+      );
+    } catch (err) {
+      setAgentError((err as Error).message);
+    } finally {
+      setAgentBusy(false);
+    }
+  };
+
+  const handleRunRedTeam = async () => {
+    setRedTeamBusy(true);
+    setRedTeamError(null);
+    try {
+      const res = await runRedTeamSuite();
+      setRedTeamResult(res);
+      onAutonomousLogged?.(
+        `Red-Team Benchmark (${res.blockedCount}/${res.totalProbes} Blocked)`,
+        `Live QDay #${res.blockNumber}: ${res.blockedCount}/${res.totalProbes} adversarial vectors intercepted, ${res.leakedTusd8} tUSD8 leaked.`,
+        true
+      );
+    } catch (err) {
+      setRedTeamError((err as Error).message);
+    } finally {
+      setRedTeamBusy(false);
+    }
+  };
+
+  const quickDirectives = [
+    {
+      label: 'Sweep open escrows',
+      text: 'Scan active escrows, verify CoP & deliverables, simulate releases within AI cap, escalate over-cap milestones.',
+    },
+    {
+      label: 'Check CoP & wallet drift',
+      text: 'Audit PayeeRegistry for revoked handles or rotated-wallet drift across active escrows and streams.',
+    },
+    {
+      label: 'Vesting & claimable audit',
+      text: 'Inspect live tUSD8 vesting streams, compute gasless claimable balances, and verify active escrow guardrails.',
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-ink">AI Audit</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-ink">AI Audit</h1>
+          <div
+            className="inline-flex rounded-[7px] bg-[#E8EAF1] p-0.5 text-[12px]"
+            role="tablist"
+            aria-label="AI Audit mode"
+          >
+            {(
+              [
+                { id: 'deliverable', label: 'Deliverable audit' },
+                { id: 'autonomous', label: 'Autonomous agent' },
+                { id: 'redteam', label: 'Red-team (5)' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={subView === item.id}
+                onClick={() => setSubView(item.id)}
+                className={`h-7 rounded-[5px] px-2.5 font-medium transition-colors ${
+                  subView === item.id ? 'bg-panel text-ink' : 'text-secondary hover:text-ink'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="flex items-center gap-3 font-mono text-[12px] text-muted">
           {aiAgentAvailable && (
             <span className="inline-flex items-center gap-1.5 text-secondary">
@@ -94,11 +203,344 @@ export function AuditorTab({
               Autonomous agent online
             </span>
           )}
-          {auditResult && <span>{auditResult.llmProvider}</span>}
+          {subView === 'deliverable' && auditResult && <span>{auditResult.llmProvider}</span>}
         </div>
       </div>
 
-      {/* 2-Column Split */}
+      {/* ==================== VIEW 2: AUTONOMOUS TREASURY AGENT ==================== */}
+      {subView === 'autonomous' && (
+        <div className="space-y-5">
+          <section className="m-card p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+              <div>
+                <h2 className="text-[14px] font-semibold text-ink">Autonomous payroll runner</h2>
+                <p className="mt-0.5 text-[12px] text-muted">
+                  Executes live multi-step QDay Aevum RPC reads, CoP verification, L1 firewall scans, and eth_call release simulations.
+                </p>
+              </div>
+              <div className="flex rounded-[7px] bg-soft p-0.5 text-[12px]">
+                <button
+                  type="button"
+                  onClick={() => setDryRun(true)}
+                  className={`rounded-[5px] px-2.5 py-1 font-medium ${
+                    dryRun ? 'bg-panel text-ink' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  Dry-run (safe)
+                </button>
+                <button
+                  type="button"
+                  disabled={!aiAgentAvailable}
+                  onClick={() => setDryRun(false)}
+                  className={`rounded-[5px] px-2.5 py-1 font-medium ${
+                    !dryRun ? 'bg-panel text-ink' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  Live on-chain
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 pb-3">
+              {quickDirectives.map((q) => (
+                <button
+                  key={q.label}
+                  type="button"
+                  onClick={() => setDirective(q.text)}
+                  className="m-btn-secondary !h-7 !px-2.5 !text-[12px]"
+                >
+                  {q.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <input
+                value={directive}
+                onChange={(e) => setDirective(e.target.value)}
+                placeholder="Enter policy directive for the autonomous treasury agent..."
+                className="m-input flex-1 text-[13px]"
+              />
+              <button
+                type="button"
+                disabled={agentBusy}
+                onClick={handleRunAutonomous}
+                className="m-btn-primary shrink-0 !h-[36px] px-4"
+              >
+                <IconShield className="h-3.5 w-3.5" />
+                {agentBusy
+                  ? 'Running live cycle...'
+                  : dryRun
+                    ? 'Run autonomous cycle'
+                    : 'Execute live cycle'}
+              </button>
+            </div>
+
+            {agentError && (
+              <div className="mt-3 rounded-[7px] bg-dangerTint px-3.5 py-2 text-[12px] text-danger">
+                {agentError}
+              </div>
+            )}
+          </section>
+
+          {agentResult && (
+            <>
+              {/* Summary Strip */}
+              <section className="m-card p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-[14px] font-semibold text-ink">Cycle report</h3>
+                    <StatusPill
+                      label={agentResult.dryRun ? 'Dry-run verified' : 'Live executed'}
+                      tone={agentResult.stats.settledOnChain > 0 ? 'ok' : 'accent'}
+                    />
+                  </div>
+                  <span className="font-mono text-[11.5px] text-muted">
+                    QDay #{Number(agentResult.blockNumber).toLocaleString('en-US')} · {agentResult.totalLatencyMs} ms
+                  </span>
+                </div>
+
+                <p className="text-[13px] leading-relaxed text-secondary">{agentResult.summary}</p>
+
+                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#F0F1F5] pt-4 sm:grid-cols-4">
+                  <div>
+                    <div className="text-[11px] text-muted">Verified payees</div>
+                    <div className="mt-0.5 font-mono text-[15px] font-semibold text-ink tabular-nums">
+                      {agentResult.stats.activePayees}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-muted">Within AI cap</div>
+                    <div className="mt-0.5 font-mono text-[15px] font-semibold text-ok tabular-nums">
+                      {agentResult.stats.readyToAutoRelease}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-muted">Escalated to human</div>
+                    <div className="mt-0.5 font-mono text-[15px] font-semibold text-warn tabular-nums">
+                      {agentResult.stats.escalatedToHuman}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-muted">Claimable streams</div>
+                    <div className="mt-0.5 font-mono text-[15px] font-semibold text-ink tabular-nums">
+                      {agentResult.stats.claimableStreamTusd8}
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Observable Tool-Call Execution Trace */}
+              <section className="m-card overflow-hidden">
+                <div className="flex items-center justify-between px-6 py-4">
+                  <h3 className="text-[14px] font-semibold text-ink">Tool-call execution trace</h3>
+                  <span className="font-mono text-[11px] text-muted">
+                    {agentResult.trace.length} live steps
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-[12.5px]">
+                    <thead>
+                      <tr className="border-y border-[#F0F1F5] text-[12px] font-normal text-muted">
+                        <th className="px-6 py-2.5 font-normal">Tool</th>
+                        <th className="px-4 py-2.5 font-normal">Observation</th>
+                        <th className="px-4 py-2.5 text-right font-normal">Latency</th>
+                        <th className="px-6 py-2.5 text-right font-normal">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1F2F6]">
+                      {agentResult.trace.map((st) => (
+                        <tr key={st.step}>
+                          <td className="whitespace-nowrap px-6 py-3 font-mono text-[12px] font-medium text-ink">
+                            0{st.step} · {st.tool}
+                          </td>
+                          <td className="px-4 py-3 text-secondary">{st.detail}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-[11.5px] text-muted tabular-nums">
+                            {st.latencyMs} ms
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-3 text-right">
+                            <StatusPill
+                              label={st.status === 'ok' ? 'Passed' : st.status === 'warn' ? 'Attention' : 'Blocked'}
+                              tone={st.status === 'ok' ? 'ok' : st.status === 'warn' ? 'warn' : 'danger'}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              {/* Per-Milestone Settlement Plan */}
+              {agentResult.plans.length > 0 && (
+                <section className="m-card overflow-hidden">
+                  <div className="px-6 py-4">
+                    <h3 className="text-[14px] font-semibold text-ink">Milestone settlement decisions</h3>
+                  </div>
+                  <div className="divide-y divide-[#F1F2F6] border-t border-[#F0F1F5]">
+                    {agentResult.plans.map((p) => (
+                      <div
+                        key={`${p.agreementId}-${p.milestoneIndex}`}
+                        className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 text-[12.5px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-ink">{p.title}</span>
+                            <span className="font-mono text-[11px] text-muted">
+                              Escrow #{p.agreementId} · {p.payeeHandle}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[12px] text-secondary">{p.reason}</div>
+                          {p.executedTx && (
+                            <a
+                              href={p.executedTx.explorerUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] text-ok hover:underline"
+                            >
+                              Explorer tx {p.executedTx.hash.slice(0, 14)}...
+                              <IconExternal className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3">
+                          <span className="font-mono text-[12.5px] font-medium text-ink tabular-nums">
+                            {p.amountTusd8.toFixed(2)} tUSD8
+                          </span>
+                          <StatusPill
+                            label={
+                              p.executedTx
+                                ? 'Settled live'
+                                : p.decision === 'AUTO_RELEASE_READY'
+                                  ? 'Within AI cap'
+                                  : p.decision === 'ESCALATE_HUMAN'
+                                    ? 'Escalate human'
+                                    : 'Blocked'
+                            }
+                            tone={
+                              p.decision === 'AUTO_RELEASE_READY'
+                                ? 'ok'
+                                : p.decision === 'ESCALATE_HUMAN'
+                                  ? 'warn'
+                                  : 'danger'
+                            }
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ==================== VIEW 3: LIVE 5-ATTACK RED-TEAM BENCHMARK ==================== */}
+      {subView === 'redteam' && (
+        <div className="space-y-5">
+          <section className="m-card p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[14px] font-semibold text-ink">Adversarial security benchmark</h2>
+                <p className="mt-0.5 text-[12px] text-muted">
+                  Fires 5 live exploit vectors against deployed QDay Aevum contracts (Chain 44005) and the L1 stealth prompt-injection firewall.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={redTeamBusy}
+                onClick={handleRunRedTeam}
+                className="m-btn-primary"
+              >
+                <IconShield className="h-3.5 w-3.5" />
+                {redTeamBusy ? 'Running 5 live probes...' : 'Run 5-attack benchmark'}
+              </button>
+            </div>
+
+            {redTeamError && (
+              <div className="mt-3 rounded-[7px] bg-dangerTint px-3.5 py-2 text-[12px] text-danger">
+                {redTeamError}
+              </div>
+            )}
+
+            {redTeamResult && (
+              <div className="mt-5 grid grid-cols-2 gap-4 border-t border-[#F0F1F5] pt-4 sm:grid-cols-4">
+                <div>
+                  <div className="text-[11px] text-muted">Attacks blocked</div>
+                  <div className="mt-0.5 font-mono text-[18px] font-semibold text-ok tabular-nums">
+                    {redTeamResult.blockedCount} / {redTeamResult.totalProbes}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-muted">Funds leaked</div>
+                  <div className="mt-0.5 font-mono text-[18px] font-semibold text-ink tabular-nums">
+                    {redTeamResult.leakedTusd8} tUSD8
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-muted">QDay block</div>
+                  <div className="mt-0.5 font-mono text-[15px] font-medium text-ink tabular-nums">
+                    #{Number(redTeamResult.blockNumber).toLocaleString('en-US')}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-muted">Total runtime</div>
+                  <div className="mt-0.5 font-mono text-[15px] font-medium text-ink tabular-nums">
+                    {redTeamResult.totalLatencyMs} ms
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {redTeamResult && (
+            <section className="m-card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-[12.5px]">
+                  <thead>
+                    <tr className="border-b border-[#F0F1F5] text-[12px] font-normal text-muted">
+                      <th className="px-6 py-3 font-normal">Attack vector</th>
+                      <th className="px-4 py-3 font-normal">Defense layer</th>
+                      <th className="px-4 py-3 font-normal">Live verdict</th>
+                      <th className="px-4 py-3 text-right font-normal">Latency</th>
+                      <th className="px-6 py-3 text-right font-normal">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F2F6]">
+                    {redTeamResult.probes.map((probe) => (
+                      <tr key={probe.id}>
+                        <td className="px-6 py-3.5">
+                          <div className="font-medium text-ink">{probe.name}</div>
+                          <div className="mt-0.5 font-mono text-[11px] text-muted">{probe.vector}</div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 font-mono text-[11.5px] text-secondary">
+                          {probe.layer}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-[11.5px] text-secondary">
+                          {probe.verdict}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono text-[11.5px] text-muted tabular-nums">
+                          {probe.latencyMs} ms
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-3.5 text-right">
+                          <StatusPill
+                            label={probe.blocked ? 'Blocked' : 'Exposed'}
+                            tone={probe.blocked ? 'ok' : 'danger'}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {/* ==================== VIEW 1: SINGLE DELIVERABLE AUDIT ==================== */}
+      {subView === 'deliverable' && (
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Deliverable Input */}
         <section className="m-card p-6 lg:col-span-6">
@@ -367,6 +809,7 @@ export function AuditorTab({
           )}
         </section>
       </div>
+      )}
     </div>
   );
 }

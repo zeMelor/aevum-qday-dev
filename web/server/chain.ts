@@ -52,6 +52,11 @@ export const payeeRegistryAbi = parseAbi([
   'event PayeeRegistered(bytes32 indexed handleHash, string handle, address indexed wallet, bytes32 legalNameHash, string role, bool gasless)',
   'event PayeeRevoked(bytes32 indexed handleHash, address indexed wallet)',
   'event PayeeAttested(bytes32 indexed handleHash, address indexed attestor, uint32 totalAttestations)',
+  'error InvalidHandle()',
+  'error HandleAlreadyTaken()',
+  'error HandleNotFound()',
+  'error NotPayeeOwner()',
+  'error InvalidSignature()',
 ]);
 
 export const payStreamAbi = parseAbi([
@@ -85,6 +90,13 @@ export const payStreamAbi = parseAbi([
   'event GlobalAgentsRevoked(address indexed employer, uint64 newGuardNonce)',
   'event StreamCreated(uint256 indexed streamId, address indexed employer, address indexed payee, bytes32 payeeHandleHash, string payeeHandle, uint256 totalAmount, uint64 startTime, uint64 cliffTime, uint64 endTime, bool gasless)',
   'event StreamClaimed(uint256 indexed streamId, address indexed payee, uint256 amount)',
+  'error NotAuthorized()',
+  'error AgentCapExceeded()',
+  'error AgentTotalCapExceeded()',
+  'error AgentRevokedOrExpired()',
+  'error PayeeConfirmationFailed()',
+  'error InvalidAgreement()',
+  'error MilestoneAlreadySettled()',
 ]);
 
 export function getEnv(name: string): string {
