@@ -5,10 +5,11 @@
 @layer base {
   html,
   body {
-    background-color: #F4F5F8;
-    color: #13151C;
-    font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #F3F4F7;
+    color: #111319;
+    font-family: 'Public Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: 14px;
+    letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -16,13 +17,17 @@
   code,
   pre,
   .font-mono {
-    font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Public Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     font-variant-numeric: tabular-nums;
   }
 
   select,
   input[type='number'] {
     font-variant-numeric: tabular-nums;
+  }
+
+  thead tr {
+    background-color: #FAFBFD;
   }
 }
 
@@ -32,13 +37,14 @@
 
 .m-card {
   background-color: #FFFFFF;
-  border: 1px solid #E3E6EE;
+  border: 1px solid #DFE2EC;
   border-radius: 10px;
 }
 
 .m-btn-primary {
-  background-color: #13151C;
+  background-color: #111319;
   color: #FFFFFF;
+  border: 1px solid #111319;
   border-radius: 7px;
   font-size: 13px;
   font-weight: 500;
@@ -48,10 +54,11 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
 .m-btn-primary:hover {
-  background-color: #272B38;
+  background-color: #252936;
+  border-color: #252936;
 }
 .m-btn-primary:disabled {
   opacity: 0.45;
@@ -59,8 +66,9 @@
 }
 
 .m-btn-secondary {
-  background-color: #EFEFF4;
-  color: #13151C;
+  background-color: #FFFFFF;
+  color: #111319;
+  border: 1px solid #DCE0EA;
   border-radius: 7px;
   font-size: 13px;
   font-weight: 500;
@@ -70,10 +78,11 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
 .m-btn-secondary:hover {
-  background-color: #E5E7EF;
+  background-color: #F6F7FB;
+  border-color: #C8CDD9;
 }
 .m-btn-secondary:disabled {
   opacity: 0.45;

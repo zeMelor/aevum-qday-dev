@@ -2066,32 +2066,36 @@ export default function App() {
           })}
         </nav>
 
-        {/* Quiet Pinned Footer */}
-        <div className="border-t border-hairline px-5 py-4 text-[11px] text-muted">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 font-medium text-secondary">
-              <span className="h-1.5 w-1.5 rounded-full bg-ok" />
-              QDay {chainId ?? 44005}
-            </span>
+        {/* Quiet Institutional Sidebar Footer */}
+        <div className="border-t border-hairline p-3.5 text-[11.5px] text-muted">
+          <div className="rounded-[8px] border border-hairline bg-panel p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                <span className="h-1.5 w-1.5 rounded-full bg-ok" />
+                QDay {chainId ?? 44005}
+              </span>
+              <span className="text-[11px] text-muted tabular-nums">
+                {health?.latestBlock
+                  ? `#${Number(health.latestBlock).toLocaleString('en-US')}`
+                  : 'Syncing...'}
+              </span>
+            </div>
+            {(health?.relayerConfigured || health?.aiAgentConfigured) && (
+              <div className="mt-1 text-[11px] text-secondary">
+                Relayer & AI agent active
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setWalkthroughOpen(true)}
-              className="rounded border border-hairline bg-panel px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink transition-colors hover:border-hairlineStrong"
+              className="mt-2.5 flex w-full items-center justify-between rounded-[6px] border border-hairline bg-[#FAFBFD] px-2.5 py-1.5 text-[11.5px] font-medium text-ink transition-colors hover:border-hairlineStrong hover:bg-soft"
               title="Open interactive 5-step walkthrough"
             >
-              Guide {verifiedCount}/5
+              <span>Walkthrough</span>
+              <span className="text-muted tabular-nums">{verifiedCount}/5</span>
             </button>
           </div>
-          <div className="mt-1 font-mono text-[10.5px]">
-            {health?.latestBlock ? `Block #${Number(health.latestBlock).toLocaleString('en-US')}` : 'Syncing RPC...'}
-          </div>
-          {(health?.relayerConfigured || health?.aiAgentConfigured) && (
-            <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-ok">
-              <span className="h-1 w-1 rounded-full bg-ok" />
-              <span>Relayer & AI agent online</span>
-            </div>
-          )}
-          <div className="mt-3 flex items-center gap-3 text-[11px]">
+          <div className="mt-3 flex items-center justify-between px-1 text-[11.5px]">
             <button
               type="button"
               onClick={() => setLegalDoc('terms')}
@@ -2136,7 +2140,7 @@ export default function App() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search payees, escrows, streams"
-                  className="h-8 w-full rounded-[7px] bg-soft pl-8 pr-3 text-[13px] text-ink placeholder:text-muted focus:bg-panel focus:outline-none focus:ring-1 focus:ring-ink"
+                  className="h-8 w-full rounded-[7px] border border-hairline bg-panel pl-8 pr-3 text-[13px] text-ink placeholder:text-muted focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
@@ -2183,9 +2187,9 @@ export default function App() {
             </div>
           </div>
 
-          {/* Mobile / Tablet Single-Line Nav */}
-          <div className="flex items-center justify-between gap-2 overflow-x-auto border-t border-hairline bg-sidebar px-5 py-1.5 lg:hidden">
-            <div className="flex items-center gap-1">
+          {/* Mobile / Tablet Clean Wrap Nav (Zero Horizontal Clipping) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-panel px-5 py-2 lg:hidden">
+            <div className="flex flex-wrap items-center gap-1">
               {navItems.map((item) => {
                 const active = tab === item.id;
                 return (
@@ -2193,8 +2197,8 @@ export default function App() {
                     key={item.id}
                     type="button"
                     onClick={() => navigateTab(item.id)}
-                    className={`shrink-0 rounded-[6px] px-2.5 py-1 text-[12px] font-medium ${
-                      active ? 'bg-[#E6E8EE] text-ink' : 'text-secondary hover:text-ink'
+                    className={`shrink-0 rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                      active ? 'bg-soft text-ink' : 'text-secondary hover:text-ink'
                     }`}
                   >
                     {item.label}
@@ -2202,11 +2206,11 @@ export default function App() {
                 );
               })}
             </div>
-            <div className="flex shrink-0 items-center rounded-[6px] bg-[#E6E8EE] p-0.5 text-[11px]">
+            <div className="flex shrink-0 items-center rounded-[6px] bg-soft p-0.5 text-[11.5px]">
               <button
                 type="button"
                 onClick={() => switchWorkspaceRole('employer')}
-                className={`rounded-[4px] px-2 py-0.5 font-medium ${
+                className={`rounded-[5px] px-2.5 py-0.5 font-medium ${
                   workspaceRole === 'employer' ? 'bg-panel text-ink' : 'text-secondary'
                 }`}
               >
@@ -2215,7 +2219,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => switchWorkspaceRole('contractor')}
-                className={`rounded-[4px] px-2 py-0.5 font-medium ${
+                className={`rounded-[5px] px-2.5 py-0.5 font-medium ${
                   workspaceRole === 'contractor' ? 'bg-panel text-ink' : 'text-secondary'
                 }`}
               >
