@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   addrLink,
   EXPLORER_BASE,
@@ -66,6 +66,20 @@ export function OverviewTab({
   const [selectedContractor, setSelectedContractor] = useState('@alice.dev');
   const [prDraft, setPrDraft] = useState<Record<string, string>>({});
   const [openSubmitKey, setOpenSubmitKey] = useState<string | null>(null);
+  const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+
+  useEffect(() => {
+    if (workspaceRole !== 'contractor') return;
+    const timer = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [workspaceRole]);
+
+  const computeStreamClaimable = (st: StreamItem, now: number) => {
+    if (st.cancelled || now < st.cliffTime) return 0;
+    const dur = Math.max(1, st.endTime - st.startTime);
+    const elapsed = Math.max(0, Math.min(dur, now - st.startTime));
+    return Math.max(0, (st.totalAmount * elapsed) / dur - st.claimedAmount);
+  };
 
   const lockedEscrow = agreements.reduce(
     (acc, ag) => acc + (ag.cancelled ? 0 : Math.max(0, ag.totalFunded - ag.totalReleased)),
@@ -96,13 +110,10 @@ export function OverviewTab({
       0
     );
     const [cWhole, cFrac] = (pendingEscrow + totalStreaming).toFixed(2).split('.');
-    const nowSec = Math.floor(Date.now() / 1000);
-    const totalClaimableNow = myStreams.reduce((sum, st) => {
-      if (st.cancelled) return sum;
-      const dur = Math.max(1, st.endTime - st.startTime);
-      const elapsed = Math.max(0, Math.min(dur, nowSec - st.startTime));
-      return sum + Math.max(0, (st.totalAmount * elapsed) / dur - st.claimedAmount);
-    }, 0);
+    const totalClaimableNow = myStreams.reduce(
+      (sum, st) => sum + computeStreamClaimable(st, nowSec),
+      0
+    );
     const activeStreamTotal = myStreams.reduce(
       (sum, st) => sum + (st.cancelled ? 0 : st.totalAmount),
       0
@@ -369,18 +380,18 @@ export function OverviewTab({
           </div>
           <div className="divide-y divide-[#F1F2F6] border-t border-[#F0F1F5]">
             {myStreams.map((st) => {
-              const dur = Math.max(1, st.endTime - st.startTime);
-              const elapsed = Math.max(0, Math.min(dur, nowSec - st.startTime));
-              const claimable = st.cancelled
-                ? 0
-                : Math.max(0, (st.totalAmount * elapsed) / dur - st.claimedAmount);
+              const beforeCliff = !st.cancelled && nowSec < st.cliffTime;
+              const claimable = computeStreamClaimable(st, nowSec);
               return (
                 <div
                   key={st.id}
                   className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 text-[13px]"
                 >
                   <div>
-                    <div className="font-medium text-ink">Stream #{st.id}</div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-ink">Stream #{st.id}</span>
+                      {beforeCliff && <StatusPill label="Cliff locked" tone="warn" />}
+                    </div>
                     <div className="font-mono text-[11px] text-muted">
                       {st.totalAmount.toFixed(2)} tUSD8 total · {st.claimedAmount.toFixed(4)} claimed
                     </div>

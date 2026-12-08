@@ -108,6 +108,7 @@ export interface ServerHealth {
   relayerConfigured: boolean;
   aiAgentConfigured: boolean;
   geminiConfigured: boolean;
+  dryRunOnly?: boolean;
   relayer?: { address: string; tQDAY: string; tUSD8: string } | null;
   aiAgent?: { address: string; tQDAY: string; tUSD8: string } | null;
 }

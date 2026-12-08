@@ -1,6 +1,9 @@
 import {
+  BaseError,
+  ContractFunctionRevertedError,
   createPublicClient,
   createWalletClient,
+  decodeErrorResult,
   defineChain,
   formatEther,
   formatUnits,
@@ -53,15 +56,20 @@ export const payeeRegistryAbi = parseAbi([
   'event PayeeRevoked(bytes32 indexed handleHash, address indexed wallet)',
   'event PayeeAttested(bytes32 indexed handleHash, address indexed attestor, uint32 totalAttestations)',
   'error InvalidHandle()',
-  'error HandleAlreadyTaken()',
-  'error HandleNotFound()',
+  'error ZeroAddress()',
+  'error HandleAlreadyTaken(bytes32 handleHash)',
   'error NotPayeeOwner()',
+  'error SignatureExpired()',
   'error InvalidSignature()',
+  'error AlreadyAttested()',
+  'error PayeeNotActive()',
 ]);
 
 export const payStreamAbi = parseAbi([
   'function agreementFundingNonce(address employer, address payee, bytes32 handleHash, uint256[] milestoneAmounts, address aiAgent, uint256 agentPerTxCap, uint256 agentTotalCap, uint64 agentExpiresAt, bytes32 salt) view returns (bytes32)',
   'function streamFundingNonce(address employer, address payee, bytes32 handleHash, uint256 totalAmount, uint64 startTime, uint64 cliffTime, uint64 endTime, bytes32 salt) view returns (bytes32)',
+  'function agreements(uint256 agreementId) view returns (uint256 id, address employer, address payee, bytes32 payeeHandleHash, string payeeHandle, uint256 totalFunded, uint256 totalReleased, address aiAgent, uint256 agentPerTxCap, uint256 agentTotalCap, uint256 agentSpent, uint64 agentExpiresAt, uint64 employerGuardNonce, bool agentRevoked, bool cancelled, uint256 milestoneCount)',
+  'function employerAgentNonce(address employer) view returns (uint64)',
   'function createAgreement(address payee, string payeeHandle, string[] milestoneTitles, uint256[] milestoneAmounts, address aiAgent, uint256 agentPerTxCap, uint256 agentTotalCap, uint64 agentExpiresAt) returns (uint256)',
   'function createAgreementWithAuthorization(address employer, address payee, string payeeHandle, string[] milestoneTitles, uint256[] milestoneAmounts, address aiAgent, uint256 agentPerTxCap, uint256 agentTotalCap, uint64 agentExpiresAt, (uint256 validAfter, uint256 validBefore, bytes32 salt, uint8 v, bytes32 r, bytes32 s) auth) returns (uint256)',
   'function submitDeliverable(uint256 agreementId, uint256 milestoneIndex, string deliverableUri)',
@@ -90,14 +98,83 @@ export const payStreamAbi = parseAbi([
   'event GlobalAgentsRevoked(address indexed employer, uint64 newGuardNonce)',
   'event StreamCreated(uint256 indexed streamId, address indexed employer, address indexed payee, bytes32 payeeHandleHash, string payeeHandle, uint256 totalAmount, uint64 startTime, uint64 cliffTime, uint64 endTime, bool gasless)',
   'event StreamClaimed(uint256 indexed streamId, address indexed payee, uint256 amount)',
-  'error NotAuthorized()',
-  'error AgentCapExceeded()',
-  'error AgentTotalCapExceeded()',
+  'error ZeroAddress()',
+  'error ZeroAmount()',
+  'error PayeeConfirmationFailed(bytes32 handleHash, address payee)',
+  'error InvalidMilestones()',
+  'error InvalidBatch()',
+  'error NotEmployer()',
+  'error NotPayee()',
+  'error NotAuthorizedReleaser()',
   'error AgentRevokedOrExpired()',
-  'error PayeeConfirmationFailed()',
-  'error InvalidAgreement()',
-  'error MilestoneAlreadySettled()',
+  'error AgentCapExceeded(uint256 requested, uint256 cap)',
+  'error AgentTotalCapExceeded(uint256 projectedSpent, uint256 totalCap)',
+  'error InvalidMilestoneState()',
+  'error AlreadyCancelled()',
+  'error InvalidStreamWindow()',
+  'error NothingToClaim()',
+  'error NotFound()',
 ]);
+
+const combinedErrorAbi = [...payeeRegistryAbi, ...payStreamAbi] as const;
+
+function formatDecodedError(errorName: string, args?: readonly unknown[]): string {
+  if (errorName === 'AgentCapExceeded' && args && args.length >= 2) {
+    const req = Number(formatUnits(BigInt(String(args[0])), TUSD8_DECIMALS)).toFixed(2);
+    const cap = Number(formatUnits(BigInt(String(args[1])), TUSD8_DECIMALS)).toFixed(2);
+    return `AgentCapExceeded(requested=${req} tUSD8, cap=${cap} tUSD8)`;
+  }
+  if (errorName === 'AgentTotalCapExceeded' && args && args.length >= 2) {
+    const proj = Number(formatUnits(BigInt(String(args[0])), TUSD8_DECIMALS)).toFixed(2);
+    const totalCap = Number(formatUnits(BigInt(String(args[1])), TUSD8_DECIMALS)).toFixed(2);
+    return `AgentTotalCapExceeded(projected=${proj} tUSD8, totalCap=${totalCap} tUSD8)`;
+  }
+  if (errorName === 'PayeeConfirmationFailed' && args && args.length >= 2) {
+    const payee = String(args[1]);
+    return `PayeeConfirmationFailed(payee=${payee.slice(0, 10)}...)`;
+  }
+  return `${errorName}()`;
+}
+
+export function formatContractError(err: unknown): string {
+  if (err instanceof BaseError) {
+    const revertErr = err.walk((e) => e instanceof ContractFunctionRevertedError);
+    if (revertErr instanceof ContractFunctionRevertedError) {
+      if (revertErr.data?.errorName) {
+        return formatDecodedError(revertErr.data.errorName, revertErr.data.args);
+      }
+      if (revertErr.raw && revertErr.raw !== '0x') {
+        try {
+          const decoded = decodeErrorResult({ abi: combinedErrorAbi, data: revertErr.raw });
+          return formatDecodedError(decoded.errorName, decoded.args);
+        } catch {
+          // fall through to shortMessage
+        }
+      }
+    }
+    const rawMatch = (err.details || err.message || '').match(/0x[a-fA-F0-9]{8,}/);
+    if (rawMatch) {
+      try {
+        const decoded = decodeErrorResult({ abi: combinedErrorAbi, data: rawMatch[0] as Hex });
+        return formatDecodedError(decoded.errorName, decoded.args);
+      } catch {
+        // ignore unknown selector
+      }
+    }
+    return (err.shortMessage || err.message).replace(/\s+/g, ' ').slice(0, 160);
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  const hexMatch = message.match(/0x[a-fA-F0-9]{8,}/);
+  if (hexMatch) {
+    try {
+      const decoded = decodeErrorResult({ abi: combinedErrorAbi, data: hexMatch[0] as Hex });
+      return formatDecodedError(decoded.errorName, decoded.args);
+    } catch {
+      // ignore
+    }
+  }
+  return message.replace(/\s+/g, ' ').slice(0, 160);
+}
 
 export function getEnv(name: string): string {
   const proc = (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } })
@@ -116,6 +193,7 @@ export function getServerConfig() {
   const relayerKey = getEnv('RELAYER_PRIVATE_KEY') as Hex | '';
   const aiAgentKey = (getEnv('AI_AGENT_PRIVATE_KEY') || relayerKey) as Hex | '';
   const geminiApiKey = getEnv('GEMINI_API_KEY');
+  const dryRunOnly = getEnv('PAYCLEAR_DRY_RUN_ONLY').toLowerCase() === 'true';
   return {
     rpcUrl,
     payeeRegistryAddress,
@@ -123,6 +201,7 @@ export function getServerConfig() {
     relayerKey,
     aiAgentKey,
     geminiApiKey,
+    dryRunOnly,
   };
 }
 

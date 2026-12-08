@@ -56,7 +56,7 @@ flowchart LR
 - **Live Payout-Time CoP Enforcement & Wallet Recovery:** If a contractor's wallet is compromised mid-stream, calling `revokePayee()` **immediately freezes** all milestone releases and stream claims (`PayeeConfirmationFailed`). If the employer cancels a revoked stream, accrued earnings are safely held in `frozenStreamPayouts` until the payee rotates to a fresh wallet (`rotateWallet`) and calls `claimFrozenStreamPayout()`.
 
 ### 2. Tamper-Proof Gasless EIP-3009 Escrow & Vesting (`contracts/contracts/AevumPayStream.sol`)
-- **Eliminates Relayer Parameter-Substitution Attacks:** Standard EIP-3009 `receiveWithAuthorization` signs `(from, to, value, validAfter, validBefore, nonce)` — leaving auxiliary call parameters vulnerable to relayer tampering. AevumPay cryptographically hashes **every agreement/stream parameter** (`employer, payee, handleHash, milestoneAmounts, aiAgent, agentPerTxCap, agentTotalCap, agentExpiresAt, salt`) into the deterministic EIP-3009 `nonce` (`agreementFundingNonce` / `streamFundingNonce`). Swapping even 1 wei of the AI cap or payee causes `receiveWithAuthorization` to revert.
+- **Eliminates Relayer Parameter-Substitution Attacks:** Standard EIP-3009 `receiveWithAuthorization` signs `(from, to, value, validAfter, validBefore, nonce)`, leaving auxiliary call parameters vulnerable to relayer tampering. PayClear hashes all financial and guardrail parameters (`employer, payee, handleHash, milestoneAmounts, aiAgent, agentPerTxCap, agentTotalCap, agentExpiresAt, salt` for escrows, and `employer, payee, handleHash, totalAmount, startTime, cliffTime, endTime, salt` for streams) into the deterministic EIP-3009 `nonce` (`agreementFundingNonce` / `streamFundingNonce`). Swapping even 1 wei of the AI cap or payee causes `receiveWithAuthorization` to revert. (Display-only `milestoneTitles` are not part of the funding nonce, see [docs/SECURITY_AND_LIMITS.md](docs/SECURITY_AND_LIMITS.md).)
 - **Least-Privilege AI Agent Guardrails:**
   - `agentPerTxCap` (per-milestone cap) + `agentTotalCap` / `agentSpent` (cumulative budget ceiling)
   - `agentExpiresAt` (time-bounded session) + live `updateAgentGuard()`
@@ -68,7 +68,7 @@ flowchart LR
 - **QDay Aevum Compatibility:**
   - Compiled strictly with Solidity `0.8.24`, `evmVersion: "shanghai"`, OpenZeppelin `5.0.2`.
   - Automated bytecode scanner (`npm run check:shanghai`) verifies **0 Cancun opcodes** (`MCOPY`, `TLOAD`, `TSTORE`, `BLOBHASH`, `BLOBBASEFEE`).
-  - On-chain paginated getters (`getPayees`, `getAllAgreements`, `getAllStreams`) + **chunked 900-block `eth_getLogs` scanner** cleanly stay under QDay's 1,000-block log limit.
+  - On-chain paginated getters (`getPayees`, `getAllAgreements`, `getAllStreams`) plus hybrid QDay Blockscout history + 900-block `eth_getLogs` scanning cleanly stay under QDay's 1,000-block RPC log window while surfacing all historical verified transactions immediately.
 
 ### 3. 4-Layer AI Deliverable Auditor + Prompt-Injection Firewall (`web/server/auditor.ts`)
 - **L1 · Stealth Prompt-Injection Firewall:** Strips zero-width / bidirectional Unicode characters, extracts hidden HTML/Markdown comments (`<!-- ... -->`), decodes obfuscated Base64 payloads, and blocks instruction overrides, payee spoofing, and drain attempts (+ optional `Gemini 2.0 Flash` semantic verification).
@@ -140,6 +140,9 @@ npx hardhat verify --network aevum <PAYSTREAM_ADDRESS> 0x456569838f1d43009A91ebA
 
 # Execute 10 real on-chain E2E transactions & generate docs/TESTNET_TX_LOG.md
 npm run demo:e2e
+
+# Assign a dedicated non-employer AI agent EOA on Agreement #2 so EVM enforces AgentCapExceeded
+AI_AGENT_ADDRESS=<DEDICATED_AGENT_ADDRESS> npm run separate:agent
 ```
 
 ### 2. Full-Stack Web App + Local Relayer & AI Auditor API
@@ -147,12 +150,12 @@ npm run demo:e2e
 cd web
 npm install
 cp .env.example .env
-# Paste VITE_PAYEE_REGISTRY_ADDRESS, VITE_PAYSTREAM_ADDRESS, RELAYER_PRIVATE_KEY (optional for live gasless relay)
+# Paste VITE_PAYEE_REGISTRY_ADDRESS, VITE_PAYSTREAM_ADDRESS, RELAYER_PRIVATE_KEY, AI_AGENT_PRIVATE_KEY (optional for live gasless relay & autonomous settlement)
 
-# Starts React + Vite frontend AND local /api/health, /api/agent/audit, /api/relay/* middleware
+# Starts React + Vite frontend AND local /api/health, /api/agent/audit, /api/agent/autonomous, /api/relay/* middleware
 npm run dev
 
-# Production build
+# Production build (type-checks client + server/API + Vite bundle)
 npm run build
 ```
 
@@ -160,8 +163,8 @@ npm run build
 1. Import repository on [Vercel](https://vercel.com) with **Root Directory** set to `web`.
 2. Add environment variables from `web/.env.example`:
    - Public: `VITE_PAYEE_REGISTRY_ADDRESS`, `VITE_PAYSTREAM_ADDRESS`, `VITE_DEPLOY_BLOCK`
-   - Server-only (keep secret): `PAYEE_REGISTRY_ADDRESS`, `PAYSTREAM_ADDRESS`, `RELAYER_PRIVATE_KEY`, `AI_AGENT_PRIVATE_KEY`, optional `GEMINI_API_KEY`
-3. Vercel automatically deploys the SPA + all 6 serverless API endpoints (`/api/health`, `/api/agent/audit`, `/api/relay/*`).
+   - Server-only (keep secret): `PAYEE_REGISTRY_ADDRESS`, `PAYSTREAM_ADDRESS`, `RELAYER_PRIVATE_KEY`, `AI_AGENT_PRIVATE_KEY`, optional `GEMINI_API_KEY`, optional `PAYCLEAR_DRY_RUN_ONLY`
+3. Vercel automatically deploys the SPA + all 7 serverless API endpoints (`/api/health`, `/api/agent/audit`, `/api/agent/autonomous`, `/api/relay/*`).
 
 ---
 
@@ -177,15 +180,19 @@ aevum-qday-dev/
 │   ├── scripts/
 │   │   ├── check-shanghai.mjs         # Bytecode opcode verifier (blocks MCOPY/TLOAD/TSTORE/BLOBHASH)
 │   │   ├── deploy.ts                  # Retry-hardened QDay deployer + manifest generator
-│   │   └── demo-e2e.ts                # 10-step live testnet proof generator -> docs/TESTNET_TX_LOG.md
+│   │   ├── demo-e2e.ts                # 10-step live testnet proof generator -> docs/TESTNET_TX_LOG.md
+│   │   ├── seed-live-demo.ts          # Seeds active Agreement #2 + 14-day Stream #2 for judge evaluation
+│   │   └── separate-ai-agent.ts       # Funds & binds a dedicated AI agent EOA via updateAgentGuard()
 │   └── test/AevumPayStream.test.ts    # 11 security & functional test suites
 ├── web/
-│   ├── api/                           # Vercel Serverless API routes (health, audit, relay/*)
-│   ├── server/                        # Shared Relayer + 4-Layer AI Auditor engine (also mounted in Vite dev)
+│   ├── api/                           # 7 Vercel Serverless API routes (health, audit, autonomous, relay/*)
+│   ├── server/                        # Shared Relayer + 4-Layer AI Auditor + Autonomous & Red-Team engine
 │   └── src/
-│       ├── components/                # OverviewTab, CopTab, EscrowTab, AuditorTab, StreamTab, Charts, ReceiptModal
-│       └── lib/                       # Viem QDay client, 900-block log scanner, AI audit client, CSV ledger export
+│       ├── components/                # OverviewTab, CopTab, EscrowTab, AuditorTab, StreamTab, Charts, Modals
+│       └── lib/                       # Viem QDay client, Blockscout + 900-block history loader, AI client, CSV export
 └── docs/
     ├── HACKATHON_BRIEF.md             # QDay Aevum technical intel & submission checklist
+    ├── SECURITY_AND_LIMITS.md         # Live vs preview scope and threat-model boundaries
+    ├── TESTNET_TX_LOG.md              # Verified QDay Aevum transaction log
     └── DEMO_SCRIPT.md                 # 3-minute live Demo Day walkthrough & Judge Q&A guide
 ```

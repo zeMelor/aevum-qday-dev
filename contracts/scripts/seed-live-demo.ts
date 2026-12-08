@@ -1,4 +1,5 @@
 import { ethers } from "hardhat";
+import type { HDNodeWallet } from "ethers";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -39,7 +40,7 @@ async function main() {
   const deadline = now + 3600n;
 
   async function onboardGasless(
-    wallet: ethers.HDNodeWallet,
+    wallet: HDNodeWallet,
     handle: string,
     legalName: string,
     role: string
@@ -90,6 +91,12 @@ async function main() {
   await onboardGasless(bob, "@bob.audit", "Bob Security Inc", "Security Researcher");
 
   // Active Live Escrow Agreement (#2): 1.50 tUSD8 = M0 0.50 (within 0.75 AI cap) + M1 1.00 (above cap)
+  const aiAgentAddress =
+    process.env.AI_AGENT_ADDRESS && ethers.isAddress(process.env.AI_AGENT_ADDRESS)
+      ? process.env.AI_AGENT_ADDRESS
+      : process.env.AI_AGENT_PRIVATE_KEY
+        ? new ethers.Wallet(process.env.AI_AGENT_PRIVATE_KEY.trim()).address
+        : deployer.address;
   const aliceHandleHash = await registry.hashHandle("@alice.dev");
   const msAmounts = [500_000n, 1_000_000n];
   const totalEscrow = 1_500_000n;
@@ -102,7 +109,7 @@ async function main() {
     aliceAddr,
     aliceHandleHash,
     msAmounts,
-    deployer.address, // server AI agent / deployer can simulate & execute live!
+    aiAgentAddress,
     perTxCap,
     totalCap,
     agentExpiresAt,
@@ -138,7 +145,7 @@ async function main() {
       "@alice.dev",
       ["Smart Contract + Shanghai Audit", "Mainnet Relayer & Integration"],
       msAmounts,
-      deployer.address,
+      aiAgentAddress,
       perTxCap,
       totalCap,
       agentExpiresAt,

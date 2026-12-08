@@ -444,6 +444,20 @@ export default function App() {
     syncFromChain();
   }, [syncFromChain]);
 
+  const waitAndSync = async (hash?: Hex, refreshAddr?: Address | null) => {
+    if (hash) {
+      try {
+        await publicClient.waitForTransactionReceipt({ hash });
+      } catch {
+        // best-effort receipt confirmation before chain re-read
+      }
+    }
+    await syncFromChain();
+    if (refreshAddr) {
+      await refreshBalances(refreshAddr);
+    }
+  };
+
   // Parse shareable ?invoice=1&handle=...&title=...&amount=... links on load
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -627,7 +641,7 @@ export default function App() {
             json.txHash
           );
           notify(`Gasless onboarding broadcast for ${norm.canonical}.`, 'ok');
-          await syncFromChain();
+          await waitAndSync(json.txHash as Hex);
           markTourStep(1);
           return;
         } else {
@@ -640,7 +654,7 @@ export default function App() {
           });
           addLog('PayeeRegistered (On-Chain)', `${norm.canonical} bound to ${shortAddr(account)}`, 'ok', 'onchain', hash);
           notify(`Registered ${norm.canonical} on QDay Aevum.`, 'ok');
-          await syncFromChain();
+          await waitAndSync(hash);
           markTourStep(1);
           return;
         }
@@ -695,7 +709,7 @@ export default function App() {
           'onchain',
           hash
         );
-        await syncFromChain();
+        await waitAndSync(hash);
         return;
       } catch (err) {
         const msg = parseViemError(err);
@@ -731,7 +745,7 @@ export default function App() {
           gasPrice: LEGACY_GAS_PRICE,
         });
         addLog('PayeeAttested (On-Chain)', `Employer endorsed ${handle}`, 'ok', 'onchain', hash);
-        await syncFromChain();
+        await waitAndSync(hash);
         return;
       } catch (err) {
         const msg = parseViemError(err);
@@ -1101,8 +1115,7 @@ export default function App() {
             json.txHash
           );
           notify('Gasless EIP-3009 Escrow live on QDay Aevum.', 'ok');
-          await syncFromChain();
-          await refreshBalances(account);
+          await waitAndSync(json.txHash as Hex, account);
           markTourStep(2);
           return;
         } else {
@@ -1131,8 +1144,7 @@ export default function App() {
             gasPrice: LEGACY_GAS_PRICE,
           });
           addLog('AgreementCreated (On-Chain)', `${total.toFixed(2)} tUSD8 for ${input.payeeHandle}`, 'ok', 'onchain', hash);
-          await syncFromChain();
-          await refreshBalances(account);
+          await waitAndSync(hash, account);
           markTourStep(2);
           return;
         }
@@ -1235,6 +1247,52 @@ export default function App() {
     const reportHash = (auditResult?.auditReportHash ??
       keccak256(stringToBytes(`PayClear-${ag.id}-${ms.id}-${Date.now()}`))) as Hex;
 
+    // Route live AI releases through the scoped server AI agent (/api/agent/audit) rather than the employer wallet
+    if (viaAi && liveContractsConfigured && health?.aiAgentConfigured && PAYSTREAM_ADDRESS) {
+      try {
+        const deliverable =
+          ms.deliverableUri && ms.deliverableUri.trim().length > 0
+            ? ms.deliverableUri
+            : `Approved deliverable for "${ms.title}" (${ag.payeeHandle}). Repo: https://github.com/qday-io/aevum-starter-kit`;
+        const res = await runAudit({
+          deliverableText: deliverable,
+          milestoneTitle: ms.title,
+          milestoneAmountUsd: ms.amount,
+          agentPerTxCapUsd: ag.agentPerTxCap,
+          agentTotalRemainingUsd: Math.max(0, ag.agentTotalCap - ag.agentSpent),
+          agentRevoked: ag.agentRevoked,
+          agreementId: ag.id,
+          milestoneIndex: ms.id,
+          executeOnChain: true,
+        });
+        setAuditResult(res);
+        if (res.executedTx) {
+          addLog(
+            'MilestoneReleased (Autonomous AI Agent)',
+            `Agreement #${ag.id}: ${ms.title}, ${ms.amount.toFixed(2)} tUSD8 to ${ag.payeeHandle}`,
+            'ok',
+            'onchain',
+            res.executedTx.hash
+          );
+          notify(`AI Agent settled ${ms.amount.toFixed(2)} tUSD8 to ${ag.payeeHandle}.`, 'ok');
+          await waitAndSync(res.executedTx.hash as Hex, account);
+        } else {
+          const reason =
+            res.onChainSimulation?.revertReason ||
+            res.flags[res.flags.length - 1] ||
+            res.recommendedAction;
+          addLog('AI Release Blocked / Escalated', reason, 'blocked', 'firewall');
+          notify(`AI Agent did not release: ${reason}`, res.injectionDetected ? 'err' : 'info');
+        }
+        return;
+      } catch (err) {
+        const msg = parseViemError(err);
+        addLog('AI Release Failed', msg, 'blocked', 'onchain');
+        notify(msg, 'err');
+        return;
+      }
+    }
+
     if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
       try {
         const walletClient = getWalletClient();
@@ -1252,7 +1310,7 @@ export default function App() {
           'onchain',
           hash
         );
-        await syncFromChain();
+        await waitAndSync(hash, account);
         return;
       } catch (err) {
         const msg = parseViemError(err);
@@ -1296,8 +1354,10 @@ export default function App() {
     agreementId: number,
     perTxCap: number,
     totalCap: number,
-    revoked: boolean
+    revoked: boolean,
+    persistOnChain = false
   ) => {
+    const existing = agreements.find((a) => a.id === agreementId);
     setAgreements((prev) =>
       prev.map((a) =>
         a.id === agreementId
@@ -1306,8 +1366,7 @@ export default function App() {
       )
     );
     if (liveContractsConfigured && account && walletMode === 'injected' && PAYSTREAM_ADDRESS) {
-      const ag = agreements.find((a) => a.id === agreementId);
-      if (ag && !revoked && ag.agentRevoked) {
+      if (existing && (persistOnChain || (!revoked && existing.agentRevoked))) {
         try {
           const walletClient = getWalletClient();
           const hash = await walletClient.writeContract({
@@ -1316,17 +1375,26 @@ export default function App() {
             functionName: 'updateAgentGuard',
             args: [
               BigInt(agreementId),
-              ag.aiAgent,
+              existing.aiAgent,
               parseUnits(perTxCap.toFixed(6), TUSD8_DECIMALS),
               parseUnits(totalCap.toFixed(6), TUSD8_DECIMALS),
-              BigInt(ag.agentExpiresAt),
+              BigInt(existing.agentExpiresAt),
               revoked,
             ],
             gasPrice: LEGACY_GAS_PRICE,
           });
-          addLog('AgentGuardUpdated (On-Chain)', `Agreement #${agreementId} guardrails updated`, 'ok', 'onchain', hash);
+          addLog(
+            'AgentGuardUpdated (On-Chain)',
+            `Agreement #${agreementId} guardrails updated (cap ${perTxCap.toFixed(2)} tUSD8)`,
+            'ok',
+            'onchain',
+            hash
+          );
+          notify(`Saved Agreement #${agreementId} guardrails on QDay Aevum.`, 'ok');
+          await waitAndSync(hash);
         } catch (err) {
           notify(parseViemError(err), 'err');
+          await syncFromChain();
         }
       }
     }
@@ -1344,7 +1412,7 @@ export default function App() {
           gasPrice: LEGACY_GAS_PRICE,
         });
         addLog('1-Tx Kill-Switch: revokeAgent()', `Agreement #${agreementId} AI agent revoked`, 'blocked', 'onchain', hash);
-        await syncFromChain();
+        await waitAndSync(hash);
         markTourStep(4);
         return;
       } catch (err) {
@@ -1373,7 +1441,7 @@ export default function App() {
         });
         addLog('O(1) Global Panic Switch', 'All AI agents across all agreements revoked in 1 transaction.', 'blocked', 'onchain', hash);
         setGlobalKillSwitchCount((n) => n + 1);
-        await syncFromChain();
+        await waitAndSync(hash);
         markTourStep(4);
         return;
       } catch (err) {
@@ -1410,7 +1478,7 @@ export default function App() {
           gasPrice: LEGACY_GAS_PRICE,
         });
         addLog('AgreementCancelled (On-Chain)', `Refunded ${refund.toFixed(2)} tUSD8 to employer`, 'ok', 'onchain', hash);
-        await syncFromChain();
+        await waitAndSync(hash, account);
         return;
       } catch (err) {
         notify(parseViemError(err), 'err');
@@ -1533,7 +1601,7 @@ export default function App() {
           `AI Agent settled ${ms.amount.toFixed(2)} tUSD8 on QDay Aevum (${res.executedTx.hash.slice(0, 10)}...).`,
           'ok'
         );
-        await syncFromChain();
+        await waitAndSync(res.executedTx.hash as Hex, account);
       } else if (input.executeOnChain) {
         notify(
           res.onChainSimulation?.revertReason
@@ -1656,7 +1724,7 @@ export default function App() {
             'relayer',
             json.txHash
           );
-          await syncFromChain();
+          await waitAndSync(json.txHash as Hex, account);
           markTourStep(5);
           return;
         } else {
@@ -1683,7 +1751,7 @@ export default function App() {
             gasPrice: LEGACY_GAS_PRICE,
           });
           addLog('StreamCreated (On-Chain)', `${input.totalAmount.toFixed(2)} tUSD8 for ${input.payeeHandle}`, 'ok', 'onchain', hash);
-          await syncFromChain();
+          await waitAndSync(hash, account);
           markTourStep(5);
           return;
         }
@@ -1777,7 +1845,7 @@ export default function App() {
           'onchain',
           hash
         );
-        await syncFromChain();
+        await waitAndSync(hash, account);
         markTourStep(5);
         return;
       } catch (err) {
@@ -1842,7 +1910,7 @@ export default function App() {
             json.txHash
           );
           notify(`Gasless claim broadcast for Stream #${streamId}.`, 'ok');
-          await syncFromChain();
+          await waitAndSync(json.txHash as Hex, account);
           markTourStep(5);
           return;
         } catch (err) {
@@ -1860,7 +1928,7 @@ export default function App() {
             gasPrice: LEGACY_GAS_PRICE,
           });
           addLog('StreamClaimed (On-Chain)', `Stream #${streamId} settled to ${st.payeeHandle}`, 'ok', 'onchain', hash);
-          await syncFromChain();
+          await waitAndSync(hash, account);
           markTourStep(5);
           return;
         } catch (err) {
@@ -1901,7 +1969,7 @@ export default function App() {
           gasPrice: LEGACY_GAS_PRICE,
         });
         addLog('StreamCancelled (On-Chain)', `Stream #${streamId} pro-rata settled`, 'ok', 'onchain', hash);
-        await syncFromChain();
+        await waitAndSync(hash, account);
         return;
       } catch (err) {
         notify(parseViemError(err), 'err');
@@ -1952,7 +2020,7 @@ export default function App() {
           gasPrice: LEGACY_GAS_PRICE,
         });
         addLog('FrozenPayoutClaimed (On-Chain)', `Recovered ${st.frozenPayout.toFixed(4)} tUSD8`, 'ok', 'onchain', hash);
-        await syncFromChain();
+        await waitAndSync(hash, account);
         return;
       } catch (err) {
         notify(parseViemError(err), 'err');
@@ -2294,6 +2362,8 @@ export default function App() {
               agreements={agreements}
               payees={payees}
               account={account}
+              walletConnected={walletMode === 'injected'}
+              defaultAiAgent={health?.aiAgent?.address as Address | undefined}
               loading={initialLoading}
               searchQuery={searchQuery}
               globalKillSwitchCount={globalKillSwitchCount}

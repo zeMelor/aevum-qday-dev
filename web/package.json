@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "typecheck:server": "tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --strict --skipLibCheck server/*.ts api/*.ts api/*/*.ts",
+    "build": "tsc -b && npm run typecheck:server && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -16,6 +16,8 @@ interface EscrowTabProps {
   agreements: AgreementItem[];
   payees: PayeeEntry[];
   account: Address | null;
+  walletConnected?: boolean;
+  defaultAiAgent?: Address;
   loading: boolean;
   searchQuery: string;
   globalKillSwitchCount: number;
@@ -37,7 +39,8 @@ interface EscrowTabProps {
     agreementId: number,
     perTxCap: number,
     totalCap: number,
-    revoked: boolean
+    revoked: boolean,
+    persistOnChain?: boolean
   ) => Promise<void>;
   onRevokeAgent: (agreementId: number) => Promise<void>;
   onRevokeAllAgents: () => Promise<void>;
@@ -51,6 +54,8 @@ export function EscrowTab({
   agreements,
   payees,
   account,
+  walletConnected = false,
+  defaultAiAgent,
   loading,
   searchQuery,
   globalKillSwitchCount,
@@ -74,8 +79,16 @@ export function EscrowTab({
   const [showCreate, setShowCreate] = useState(false);
   const [selectedHandle, setSelectedHandle] = useState(defaultHandle);
   const [aiAgentAddr, setAiAgentAddr] = useState<string>(
-    '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95'
+    defaultAiAgent ?? '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95'
   );
+  const [dirtyCaps, setDirtyCaps] = useState<Record<number, boolean>>({});
+  const [savingCapId, setSavingCapId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (defaultAiAgent && aiAgentAddr === '0x530D3821bFFE49B0daf47bb2e0E0Cdef3Df15b95') {
+      setAiAgentAddr(defaultAiAgent);
+    }
+  }, [defaultAiAgent]);
   const [perTxCap, setPerTxCap] = useState(0.75);
   const [totalCap, setTotalCap] = useState(1.25);
   const [durationHours, setDurationHours] = useState(24);
@@ -447,7 +460,7 @@ export function EscrowTab({
                       type="button"
                       onClick={() =>
                         ag.agentRevoked
-                          ? onUpdateGuard(ag.id, ag.agentPerTxCap, ag.agentTotalCap, false)
+                          ? onUpdateGuard(ag.id, ag.agentPerTxCap, ag.agentTotalCap, false, true)
                           : onRevokeAgent(ag.id)
                       }
                       className={
@@ -473,11 +486,37 @@ export function EscrowTab({
               {/* Guardrail Controls */}
               <div className="grid grid-cols-1 gap-5 border-t border-[#F0F1F5] bg-[#FAFAFC] px-6 py-4 sm:grid-cols-2">
                 <div>
-                  <div className="flex justify-between text-[12px]">
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="text-muted">Per-tx cap</span>
-                    <span className="font-mono font-medium text-ink">
-                      {ag.agentPerTxCap.toFixed(2)} tUSD8
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-medium text-ink">
+                        {ag.agentPerTxCap.toFixed(2)} tUSD8
+                      </span>
+                      {walletConnected && !ag.cancelled && dirtyCaps[ag.id] && (
+                        <button
+                          type="button"
+                          disabled={savingCapId === ag.id}
+                          onClick={async () => {
+                            setSavingCapId(ag.id);
+                            try {
+                              await onUpdateGuard(
+                                ag.id,
+                                ag.agentPerTxCap,
+                                ag.agentTotalCap,
+                                ag.agentRevoked,
+                                true
+                              );
+                              setDirtyCaps((prev) => ({ ...prev, [ag.id]: false }));
+                            } finally {
+                              setSavingCapId(null);
+                            }
+                          }}
+                          className="m-btn-primary !h-6 !px-2 !text-[11px]"
+                        >
+                          {savingCapId === ag.id ? 'Saving…' : 'Save on-chain'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <input
                     type="range"
@@ -486,14 +525,17 @@ export function EscrowTab({
                     step={0.25}
                     disabled={ag.cancelled}
                     value={ag.agentPerTxCap}
-                    onChange={(e) =>
-                      onUpdateGuard(
+                    onChange={(e) => {
+                      const nextCap = parseFloat(e.target.value);
+                      setDirtyCaps((prev) => ({ ...prev, [ag.id]: true }));
+                      void onUpdateGuard(
                         ag.id,
-                        parseFloat(e.target.value),
+                        nextCap,
                         ag.agentTotalCap,
-                        ag.agentRevoked
-                      )
-                    }
+                        ag.agentRevoked,
+                        false
+                      );
+                    }}
                     className="mt-2 w-full"
                   />
                 </div>

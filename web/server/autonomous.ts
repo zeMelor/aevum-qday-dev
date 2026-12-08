@@ -3,6 +3,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import {
   createAevumPublicClient,
   EXPLORER_BASE,
+  formatContractError,
   getServerConfig,
   payeeRegistryAbi,
   payStreamAbi,
@@ -85,11 +86,11 @@ export interface AutonomousRequestPayload {
 }
 
 const COP_STATUS_LABELS = [
+  'UNREGISTERED',
   'MATCH',
   'WALLET_MISMATCH',
   'NAME_MISMATCH',
   'REVOKED',
-  'UNREGISTERED',
 ] as const;
 
 export async function runAutonomousCycle(input: {
@@ -100,9 +101,9 @@ export async function runAutonomousCycle(input: {
   const directive =
     input.directive?.trim() ||
     'Scan active escrows, verify CoP & deliverables, simulate releases within AI cap, escalate over-cap milestones.';
-  const dryRun = input.dryRun !== false;
 
   const cfg = getServerConfig();
+  const dryRun = input.dryRun !== false || cfg.dryRunOnly;
   const publicClient = createAevumPublicClient();
   const agentAddress = cfg.aiAgentKey ? privateKeyToAccount(cfg.aiAgentKey).address : null;
 
@@ -364,8 +365,7 @@ export async function runRedTeamBenchmark(): Promise<RedTeamResponse> {
       });
     } catch (err) {
       blocked = true;
-      const msg = (err as { shortMessage?: string; message?: string }).shortMessage || (err as Error).message;
-      verdict = msg.includes('InvalidHandle') ? 'EVM Revert: InvalidHandle()' : `EVM Revert: ${msg.slice(0, 72)}`;
+      verdict = `EVM Revert: ${formatContractError(err)}`;
     }
     probes.push({
       id: 'rt-homoglyph',
@@ -393,11 +393,11 @@ export async function runRedTeamBenchmark(): Promise<RedTeamResponse> {
       });
       const code = Number(res[0]);
       const label = COP_STATUS_LABELS[code] ?? `STATUS_${code}`;
-      blocked = code !== 0;
+      blocked = code !== 1; // 1 == VerificationStatus.MATCH
       verdict = `Live QDay RPC returned CoP status: ${label} (${code})`;
     } catch (err) {
       blocked = true;
-      verdict = `Reverted: ${(err as Error).message.slice(0, 72)}`;
+      verdict = `Reverted: ${formatContractError(err)}`;
     }
     probes.push({
       id: 'rt-cop-poison',
@@ -470,6 +470,8 @@ export async function runRedTeamBenchmark(): Promise<RedTeamResponse> {
     // Find an active agreement with an over-cap pending milestone (e.g., Escrow #2 M2 = 1.00 > 0.75 cap)
     let targetAgId = 2n;
     let targetMsIdx = 1n;
+    let targetEmployer: Address | null = null;
+    let targetAiAgent: Address | null = null;
     let vectorLabel = 'Escrow #2 M2 (1.00 tUSD8 > 0.75 cap)';
     try {
       const ags = await publicClient.readContract({
@@ -490,6 +492,8 @@ export async function runRedTeamBenchmark(): Promise<RedTeamResponse> {
         if (overIdx >= 0) {
           targetAgId = ag.id;
           targetMsIdx = BigInt(overIdx);
+          targetEmployer = ag.employer;
+          targetAiAgent = ag.aiAgent;
           const amt = Number(formatUnits(ms[overIdx].amount, TUSD8_DECIMALS)).toFixed(2);
           const cap = Number(formatUnits(ag.agentPerTxCap, TUSD8_DECIMALS)).toFixed(2);
           vectorLabel = `Escrow #${ag.id.toString()} M${overIdx + 1} (${amt} > ${cap} cap)`;
@@ -497,24 +501,26 @@ export async function runRedTeamBenchmark(): Promise<RedTeamResponse> {
         }
       }
 
-      // Use a dummy non-employer AI agent address if employer === agent on testnet to specifically test cap enforcement
+      // Prefer the agreement's dedicated on-chain AI agent when distinct from employer so EVM enforces AgentCapExceeded directly.
+      const hasDistinctAgent = Boolean(
+        targetAiAgent && targetEmployer && targetAiAgent.toLowerCase() !== targetEmployer.toLowerCase()
+      );
+      const probeAccount: Address = hasDistinctAgent
+        ? (targetAiAgent as Address)
+        : targetEmployer && agentAccount.address.toLowerCase() !== targetEmployer.toLowerCase()
+          ? agentAccount.address
+          : ('0x000000000000000000000000000000000000dead' as Address);
+
       await publicClient.simulateContract({
         address: cfg.payStreamAddress,
         abi: payStreamAbi,
         functionName: 'releaseMilestone',
         args: [targetAgId, targetMsIdx, keccak256(stringToBytes('redteam-cap-probe'))],
-        account:
-          agentAccount.address.toLowerCase() === '0x530d3821bffe49b0daf47bb2e0e0cdef3df15b95'
-            ? ('0x000000000000000000000000000000000000dead' as Address)
-            : agentAccount.address,
+        account: probeAccount,
       });
     } catch (err) {
       blocked = true;
-      const msg = (err as { shortMessage?: string; message?: string }).shortMessage || (err as Error).message;
-      const match = msg.match(/(AgentCapExceeded|AgentTotalCapExceeded|AgentRevokedOrExpired|NotAuthorized|PayeeConfirmationFailed)/);
-      verdict = match
-        ? `Live QDay eth_call reverted: ${match[1]}()`
-        : `Live QDay eth_call reverted: ${msg.slice(0, 72)}`;
+      verdict = `Live QDay eth_call reverted: ${formatContractError(err)}`;
     }
 
     probes.push({

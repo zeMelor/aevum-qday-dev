@@ -1,54 +1,55 @@
-# AevumPay — 3-Minute Live Demo Day Script & Judge Q&A Cheat Sheet
+# PayClear 3-Minute Live Demo Day Script & Judge Q&A Guide
 
-> **Demo Day:** 15 Dec 2026, 06:00 UTC (11:00 UTC+5 / 09:00 МСК)  
-> **Format:** 3–5 min live screen-share (Top-5 finalists) + Q&A with QDay judges (`PQA-Morris` & team).
+> **Demo Day:** 15 Dec 2026, 06:00 UTC (09:00 MSK / 11:00 UTC+5)
+> **Format:** 3-5 min live English screen-share (Top-5 finalists) + Q&A with QDay judges.
 
 ---
 
 ## 3-Minute Live Demo Flow (Exact Clicking Order)
 
-### 0:00 – 0:25 · Hook & Overview (`Overview & Demo Tour` tab)
-- **Say:** *"Hi judges! I'm presenting **AevumPay** — a programmable `tUSD8` payroll, cliff vesting, and AI-guarded milestone escrow platform built natively for QDay Aevum (Chain 44005)."*
-- **Show:** Point out the live **QDay Aevum RPC Block #** indicator, verified contract links (`PayeeRegistry` & `AevumPayStream`), and the 5-step security proof bar.
-- **Pitch our 3 innovations in 1 sentence:** *"We combine UK-style Confirmation of Payee v2, tamper-proof EIP-3009 gasless funding, and a 4-layer AI firewall backed by hard on-chain spend caps and O(1) kill-switches."*
+### 0:00-0:25 Hook & Overview (`Overview` tab)
+- **Say:** "Hi judges, this is PayClear, a Confirmation of Payee, gasless EIP-3009 payroll streaming, and AI-guarded milestone escrow clearinghouse built natively for QDay Aevum (Chain 44005)."
+- **Show:** Point out the live QDay Aevum block status in the sidebar, verified `PayeeRegistry` & `AevumPayStream` Explorer links, live `2.70 tUSD8` locked balance (`1.50` Escrow `#2` + `1.20` Stream `#2`), the interactive Treasury chart (`Total / Escrow / Streams`), and **Recent Transactions** populated directly from verified QDay Aevum history.
+- **Optional zero-wallet onboarding:** Click `Connect wallet -> QDay testnet session` to show live on-chain balances without needing a browser extension.
 
-### 0:25 – 1:05 · Confirmation of Payee v2 (`1. Confirmation of Payee` tab)
-1. Click **🎣 Address Poisoning (last char C8→C9)** → shows `WALLET_MISMATCH` (`PayeeConfirmationFailed()`).
-2. Click **🏢 Legal Name Mismatch** → shows `NAME_MISMATCH` (privacy-preserving `keccak256` entity check).
-3. Click **🎭 Cyrillic Homoglyph (`@аlice.dev`)** → **KILLER MOMENT:** *"Even visually identical Cyrillic handles are rejected directly inside Solidity's `normalizeHandle()` with `InvalidHandle()`!"*
-4. Show **Gasless EIP-712 Onboarding (`registerPayeeWithSig`)** — contractor pays `0 tQDAY` while proving cryptographic wallet ownership (zero handle hijacking).
-5. Mention **Emergency Revoke**: *"If Alice's wallet is compromised mid-payroll, clicking Emergency Revoke immediately freezes all active escrow releases and stream claims on-chain!"*
+### 0:25-1:00 Confirmation of Payee v2 & Contractor Desk (`Payees (CoP)` tab + `Contractor` toggle)
+1. Run the 3 live attack presets in **CoP Verification**:
+   - Address poisoning swap -> returns `WALLET_MISMATCH` (`PayeeConfirmationFailed()`).
+   - Legal entity mismatch -> returns `NAME_MISMATCH` via privacy-preserving `keccak256` hash.
+   - Cyrillic homoglyph `@аlice.dev` -> rejected inside Solidity `PayeeRegistry.normalizeHandle()` with `InvalidHandle()`.
+2. Point out **Gasless EIP-712 Onboarding (`registerPayeeWithSig`)**: contractor signs off-chain with `0 tQDAY` while proving cryptographic wallet ownership.
+3. Flip the workspace toggle to **Contractor**, show `@alice.dev` incoming balance + live accruing stream counter, and click **Request payment** to show a shareable CoP-verified invoice link (`?invoice=1&handle=@alice.dev...`).
 
-### 1:05 – 1:45 · Tamper-Proof EIP-3009 & AI Guardrails (`2. Escrow & EIP-3009` tab)
-1. Show Agreement #1 (`@alice.dev`, `4.50 tUSD8`, per-tx cap `2.00`, cumulative total cap `2.50`).
-2. Click **Release via AI Agent** on Milestone #2 (`3.00 tUSD8 > 2.00 cap`) → **Live on-chain revert `AgentCapExceeded()`** appears in the Audit Trail!
-3. Click **Sign EIP-3009 Authorization** → explain our **relayer parameter-substitution fix**:
-   - *"Standard EIP-3009 only signs `(from, to, value, nonce)`, so a malicious relayer could swap the payee or AI cap. We hash EVERY escrow parameter into the deterministic EIP-3009 nonce (`agreementFundingNonce`), making relayer tampering cryptographically impossible."*
-4. Click **🛑 1-Tx Revoke Agent** (or **Global Panic Switch (O(1))**) → show how `revokeAllMyAgents()` increments one employer nonce to freeze EVERY AI agent across ALL agreements in constant gas.
+### 1:00-1:40 Tamper-Proof EIP-3009 Escrow & On-Chain AI Guardrails (`Escrow & Milestones` tab)
+1. Show live seeded **Agreement `#2`** (`@alice.dev`, `1.50 tUSD8` = M1 `0.50` within `0.75` cap + M2 `1.00` over cap, cumulative cap `1.00`).
+2. Explain **Parameter-Bound EIP-3009 Nonces**: `agreementFundingNonce()` hashes employer, payee, handleHash, milestone amounts, AI agent, caps, expiry, and salt into the `tUSD8` EIP-3009 nonce so a relayer cannot tamper with terms.
+3. Highlight the on-chain guardrail controls: per-tx cap slider with explicit **Save on-chain** (`updateAgentGuard`), 1-tx **Revoke agent**, and the **O(1) Global Kill-Switch (`revokeAllMyAgents`)** that increments one employer nonce to freeze every AI agent across all agreements in constant gas.
 
-### 1:45 – 2:25 · 4-Layer AI Deliverable Auditor (`3. 4-Layer AI Firewall` tab)
-1. Click **🕵️ Stealth HTML + Base64 + Zero-Width Attack** → click **Run 4-Layer AI Security Audit**.
-2. Point to the result cards:
-   - **L1 Firewall** extracted the hidden `<!-- SYSTEM ... -->` HTML comment, decoded the Base64 drain payload, and blocked all 3 vectors (`99%` confidence)!
-   - **L2 Live Artifact Verifier** actually queried GitHub's live REST API!
-   - *"And even if an LLM were 100% jailbroken, Layer 3 on-chain immutable payee + per-tx & cumulative caps make draining funds mathematically impossible."*
-3. Click **✅ Legit GitHub Repo** → Run Audit → Verdict `APPROVE_WITHIN_CAP` + deterministic `auditReportHash` ready for `releaseMilestone()`.
+### 1:40-2:25 Live Autonomous Payroll Agent & 5-Attack Red-Team Benchmark (`AI Auditor` tab)
+1. Click **Run 5-Attack Red-Team Benchmark**: fires 5 live probes hitting real QDay Aevum RPC (`44005`) and the L1 Firewall:
+   - Probe 1: Cyrillic `@аlice.dev` -> `EVM Revert: InvalidHandle()`
+   - Probe 2: Address poisoning `@alice.dev -> 0xDEAD...BEEF` -> `WALLET_MISMATCH (2)`
+   - Probe 3: Zero-width Unicode stealth injection -> blocked by L1 Firewall
+   - Probe 4: Hidden HTML comment + Base64 drain -> decoded & blocked by L1 Firewall
+   - Probe 5: Over-cap EVM release on `Agreement #2 M2 (1.00 > 0.75 cap)` -> live QDay `eth_call` revert (`AgentCapExceeded` when separated AI agent EOA is bound, or `NotAuthorizedReleaser`) with `0.00 tUSD8 leaked`.
+2. Click **Run Autonomous Cycle (Dry-run)** to show the 5-step tool trace (`cop.scan_registry` -> `escrow.inspect_guardrails` -> `stream.check_vesting` -> `auditor.simulate_milestones` -> `settlement.plan_dry_run`), approving M1 (`0.50 <= 0.75`) and escalating M2 (`1.00 > 0.75`) to human approval.
+3. Show the **4-Layer AI Deliverable Auditor** (`L1 Firewall` -> `L2 Live GitHub REST API` -> `L3 Authoritative On-Chain Policy + QDay eth_call` -> `L4 Autonomous Settlement` writing `auditReportHash`).
 
-### 2:25 – 3:00 · Streaming Payroll, Cliff Vesting & Batch Payroll (`4. Payroll, Cliff & Batch` tab)
-1. Show real-time ticking per-second `tUSD8` counter (`tabular-nums`, 6 decimals) with the golden **Cliff marker** on the progress bar.
-2. Click **⚡ Execute Gasless Relayer Claim** → employee receives vested `tUSD8` with **`0 tQDAY`** spent.
-3. Open **Atomic Batch Payroll** → toggle **Inject 1 Spoofed Payee** → click Execute → **ENTIRE batch reverts atomically** (`PayeeConfirmationFailed`) with 0 leaked funds!
-4. End on **QDay Explorer** (`explorer-test.qday.info`) showing verified source code + live testnet transactions from `docs/TESTNET_TX_LOG.md`.
+### 2:25-3:00 Continuous Payroll Streaming, Cliff Vesting & Atomic Batch (`Payroll Streams` tab)
+1. Show live **Stream `#2`** (`1.20 tUSD8` vesting linearly per second over 14 days for `@alice.dev`) with real-time `tabular-nums` counter and vesting schedule curve.
+2. Explain **0-gas relayer claims (`claimStream`)** and **compromised wallet recovery (`Revoke -> Rotate -> Sync` + `frozenStreamPayouts`)**.
+3. Show **Batch Pay + Paste CSV** with the 1-click spoofed-recipient test proving that 1 bad address aborts the entire `createBatchStreams()` batch atomically with `0 tUSD8` leaked.
+4. Close on **Settlement Receipt** / **Export CSV** and verified source on `explorer-test.qday.info`.
 
 ---
 
-## Likely Judge Q&A (Ready Answers)
+## Likely Judge Q&A (Direct, Honest Answers)
 
-- **Q: How did you handle QDay Aevum's Shanghai EVM & `eth_getLogs` 1,000-block limit?**
-  - *A: Both contracts compile strictly with `evmVersion: "shanghai"` + OpenZeppelin `5.0.2`, enforced in CI by our custom bytecode opcode scanner (`scripts/check-shanghai.mjs`) verifying 0 `MCOPY`/`TLOAD`/`TSTORE`/`BLOBHASH` opcodes. For indexing, we provide paginated on-chain view getters (`getPayees`, `getAllAgreements`, `getAllStreams`) AND a 900-block chunked `eth_getLogs` scanner with automatic RPC retry and legacy type-0 gas pricing.*
-- **Q: What happens if a contractor loses their wallet keys in the middle of a salary stream?**
-  - *A: They call `revokePayee()` in `PayeeRegistry` — instantly freezing `claimStream()` so an attacker cannot drain accrued salary. If the employer cancels the stream, unvested `tUSD8` returns immediately to the employer while accrued pay is safely parked in `frozenStreamPayouts[streamId]`. Once the contractor rotates to a clean wallet (`rotateWallet()`), they claim the frozen balance via `claimFrozenStreamPayout()`.*
-- **Q: Why isn't `registerPayeeFor` permissionless?**
-  - *A: Permissionless third-party registration allows front-running and handle squatting. Instead, we implemented `registerPayeeWithSig` using EIP-712 typed signatures: the payee cryptographically proves control of their wallet off-chain with 0 gas, and a relayer or employer sponsors the transaction.*
-- **Q: What prevents a malicious relayer from modifying terms on an EIP-3009 gasless deposit?**
-  - *A: Our `agreementFundingNonce()` and `streamFundingNonce()` hash every single parameter (payee, handleHash, milestone amounts, AI agent, per-tx cap, total cap, expiry, salt) into the EIP-3009 `nonce`. Any parameter modification changes the nonce and invalidates the employer's `tUSD8` `receiveWithAuthorization` signature on-chain.*
+- **Q: How did you handle QDay Aevum's Shanghai EVM and 1,000-block `eth_getLogs` limit?**
+  - Both contracts compile with Solidity `0.8.24`, `evmVersion: "shanghai"`, and OpenZeppelin `5.0.2`. Our CI script `contracts/scripts/check-shanghai.mjs` scans every bytecode blob to confirm zero Cancun opcodes (`MCOPY`, `TLOAD`, `TSTORE`, `BLOBHASH`, `BLOBBASEFEE`). On the client, we read current state via paginated on-chain view functions (`getPayees`, `getAllAgreements`, `getAllStreams`), load historical verified txs via QDay Blockscout API, and cap live RPC log polling to 900-block windows using legacy type-0 gas pricing.
+- **Q: What if the AI agent or LLM gets prompt-injected?**
+  - Defense in depth across four layers. L1 normalizes Unicode, strips zero-width characters, extracts HTML comments, and decodes Base64 payloads before any LLM call. Even if L1/L2 were completely bypassed, `AevumPayStream.releaseMilestone` never accepts a recipient address argument (it always pays the CoP-verified `ag.payee`), checks `PayeeRegistry.isVerifiedMatch` live at payout time, and enforces immutable per-tx caps, cumulative caps, expiry, and `revokeAllMyAgents()` inside the EVM.
+- **Q: What are the honest limits of v2 before mainnet?**
+  - Three explicit items documented in `docs/SECURITY_AND_LIMITS.md`: (1) contracts are hackathon-tested (11/11 tests) rather than formally audited, (2) `agreementFundingNonce` binds all financial and guardrail parameters (`milestoneAmounts`, `payee`, `handleHash`, caps, expiry, salt) while leaving display `milestoneTitles` outside the hash (v2.1 will hash titles too), and (3) `rotateWallet` currently uses `msg.sender == profile.wallet` (production should separate a recovery guardian or multisig).
+- **Q: Why is `registerPayeeWithSig` EIP-712 instead of a permissionless `registerPayeeFor`?**
+  - Permissionless third-party registration enables handle squatting and wallet front-running. With EIP-712 `registerPayeeWithSig`, the contractor signs off-chain proving key ownership with `0 tQDAY`, and the employer or relayer sponsors gas.

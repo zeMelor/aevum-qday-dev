@@ -4,6 +4,7 @@ import {
   createAevumPublicClient,
   createAevumWalletClient,
   EXPLORER_BASE,
+  formatContractError,
   getServerConfig,
   getWalletSnapshot,
   LEGACY_GAS_PRICE,
@@ -72,6 +73,7 @@ export async function handleHealth(): Promise<JsonResult> {
       relayerConfigured: Boolean(cfg.relayerKey),
       aiAgentConfigured: Boolean(cfg.aiAgentKey),
       geminiConfigured: Boolean(cfg.geminiApiKey),
+      dryRunOnly: cfg.dryRunOnly,
       relayer,
       aiAgent,
     },
@@ -83,7 +85,7 @@ export async function handleAudit(body: AuditRequestPayload): Promise<JsonResult
     const result = await runFourLayerAudit(body);
     return { status: 200, body: result };
   } catch (err) {
-    return { status: 400, body: { error: (err as Error).message } };
+    return { status: 400, body: { error: formatContractError(err) } };
   }
 }
 
@@ -99,7 +101,7 @@ export async function handleAutonomous(body: AutonomousRequestPayload): Promise<
     });
     return { status: 200, body: result };
   } catch (err) {
-    return { status: 400, body: { error: (err as Error).message } };
+    return { status: 400, body: { error: formatContractError(err) } };
   }
 }
 
@@ -153,7 +155,7 @@ export async function handleRelayRegisterPayee(body: {
       },
     };
   } catch (err) {
-    return { status: 400, body: { error: (err as Error).message } };
+    return { status: 400, body: { error: formatContractError(err) } };
   }
 }
 
@@ -215,7 +217,7 @@ export async function handleRelayAgreement(body: {
       },
     };
   } catch (err) {
-    return { status: 400, body: { error: (err as Error).message } };
+    return { status: 400, body: { error: formatContractError(err) } };
   }
 }
 
@@ -273,7 +275,7 @@ export async function handleRelayStream(body: {
       },
     };
   } catch (err) {
-    return { status: 400, body: { error: (err as Error).message } };
+    return { status: 400, body: { error: formatContractError(err) } };
   }
 }
 
@@ -299,6 +301,6 @@ export async function handleRelayClaim(body: { streamId: number | string }): Pro
       },
     };
   } catch (err) {
-    return { status: 400, body: { error: (err as Error).message } };
+    return { status: 400, body: { error: formatContractError(err) } };
   }
 }
