@@ -1,5 +1,5 @@
-import { handleAutonomous } from '../../server/handlers';
-import type { AutonomousRequestPayload } from '../../server/autonomous';
+import { handleAutonomous } from '../../server/handlers.js';
+import type { AutonomousRequestPayload } from '../../server/autonomous.js';
 
 export default async function handler(
   req: { method?: string; body?: AutonomousRequestPayload },

@@ -1,4 +1,4 @@
-import { handleRelayStream } from '../../server/handlers';
+import { handleRelayStream } from '../../server/handlers.js';
 
 export default async function handler(
   req: { method?: string; body?: Parameters<typeof handleRelayStream>[0] },

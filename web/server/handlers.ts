@@ -11,13 +11,13 @@ import {
   payeeRegistryAbi,
   payStreamAbi,
   TUSD8_ADDRESS,
-} from './chain';
-import { runFourLayerAudit, type AuditRequestPayload } from './auditor';
+} from './chain.js';
+import { runFourLayerAudit, type AuditRequestPayload } from './auditor.js';
 import {
   runAutonomousCycle,
   runRedTeamBenchmark,
   type AutonomousRequestPayload,
-} from './autonomous';
+} from './autonomous.js';
 
 export interface JsonResult {
   status: number;

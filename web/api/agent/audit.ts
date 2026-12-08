@@ -1,5 +1,5 @@
-import { handleAudit } from '../../server/handlers';
-import type { AuditRequestPayload } from '../../server/auditor';
+import { handleAudit } from '../../server/handlers.js';
+import type { AuditRequestPayload } from '../../server/auditor.js';
 
 export default async function handler(
   req: { method?: string; body?: AuditRequestPayload },

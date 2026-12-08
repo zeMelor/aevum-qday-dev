@@ -1,4 +1,4 @@
-import { handleRelayRegisterPayee } from '../../server/handlers';
+import { handleRelayRegisterPayee } from '../../server/handlers.js';
 
 export default async function handler(
   req: { method?: string; body?: Parameters<typeof handleRelayRegisterPayee>[0] },

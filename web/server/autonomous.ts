@@ -8,8 +8,8 @@ import {
   payeeRegistryAbi,
   payStreamAbi,
   TUSD8_DECIMALS,
-} from './chain';
-import { runFourLayerAudit } from './auditor';
+} from './chain.js';
+import { runFourLayerAudit } from './auditor.js';
 
 export interface AgentTraceStep {
   step: number;

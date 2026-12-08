@@ -1,6 +1,7 @@
 # PayClear — Confirmation of Payee, Gasless EIP-3009 Payroll & Autonomous AI-Guarded Escrow on QDay Aevum
 
 > Built for **Aevum Builder Challenge #1 (QDay)** (`https://dorahacks.io/hackathon/qday`)  
+> **Live Production App:** https://payclear-qday.vercel.app (public access, live QDay Aevum RPC & serverless `/api/*`)  
 > **Primary Track:** `Payroll and Vesting` · **Secondary Coverage:** `Confirmation of Payee` · `Native AI Assistants` · `Invoice Payments`  
 > **Network:** QDay Aevum Testnet (`Chain ID 44005`) · Settlement Asset: `tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`, 6 decimals, EIP-3009)  
 > **Security & Scope Disclosure:** See [docs/SECURITY_AND_LIMITS.md](docs/SECURITY_AND_LIMITS.md)

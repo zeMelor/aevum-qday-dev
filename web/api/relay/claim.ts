@@ -1,4 +1,4 @@
-import { handleRelayClaim } from '../../server/handlers';
+import { handleRelayClaim } from '../../server/handlers.js';
 
 export default async function handler(
   req: { method?: string; body?: Parameters<typeof handleRelayClaim>[0] },

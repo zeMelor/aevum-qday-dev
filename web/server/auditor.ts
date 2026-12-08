@@ -9,7 +9,7 @@ import {
   LEGACY_GAS_PRICE,
   payStreamAbi,
   TUSD8_DECIMALS,
-} from './chain';
+} from './chain.js';
 
 export interface LayerCheck {
   layer: string;

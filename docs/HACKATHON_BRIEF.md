@@ -72,6 +72,6 @@
 - [x] Прогнать `npm.cmd run deploy:aevum` и задеплоить `PayeeRegistry` и `AevumPayStream` на Aevum Testnet (`44005`)
 - [x] Верифицировать исходный код обоих контрактов на `https://explorer-test.qday.info`
 - [x] Прогнать живые транзакции на тестнете (`registerPayee`, `createAgreement` / EIP-3009, `releaseMilestone`, `revokeAgent`, `createStream` + `claimStream`) и записать tx-хеши в `README.md`
-- [ ] Задеплоить фронтенд + готовые Vercel API-роуты (`web/api/`) на живой URL (Vercel, Root Directory `web`)
+- [x] Задеплоить фронтенд + готовые Vercel API-роуты (`web/api/`) на живой URL: https://payclear-qday.vercel.app (проверено вживую: `/api/health`, `Red-team 5/5`, `Autonomous agent`)
 - [ ] Записать чёткое 2–3-минутное видео-демо (показать живые транзакции на эксплорере + блокировку spoofing + prompt-injection защиту)
 - [ ] Переключить репозиторий в **Public** (и пушнуть свежие коммиты) и сдать BUIDL на https://dorahacks.io/hackathon/qday до **11.12.2026 13:00 UTC+5**
