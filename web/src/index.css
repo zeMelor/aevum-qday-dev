@@ -16,7 +16,13 @@
   code,
   pre,
   .font-mono {
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  select,
+  input[type='number'] {
+    font-variant-numeric: tabular-nums;
   }
 }
 

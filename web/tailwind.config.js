@@ -25,7 +25,7 @@ export default {
       },
       fontFamily: {
         sans: ['Instrument Sans', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-        mono: ['IBM Plex Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        mono: ['Instrument Sans', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
       },
       borderRadius: {
         DEFAULT: '8px',

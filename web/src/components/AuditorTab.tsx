@@ -570,7 +570,7 @@ export function AuditorTab({
                     setAgreementId(Number(e.target.value));
                     setMilestoneIdx(0);
                   }}
-                  className="m-input !h-9 !py-0 font-mono text-[12px]"
+                  className="m-input !h-9 !py-0 text-[13px]"
                 >
                   {agreements.map((ag) => (
                     <option key={ag.id} value={ag.id}>
@@ -585,7 +585,7 @@ export function AuditorTab({
                 <select
                   value={milestoneIdx}
                   onChange={(e) => setMilestoneIdx(Number(e.target.value))}
-                  className="m-input !h-9 !py-0 font-mono text-[12px]"
+                  className="m-input !h-9 !py-0 text-[13px]"
                 >
                   {currentAg.milestones.map((ms) => (
                     <option key={ms.id} value={ms.id}>
@@ -621,11 +621,11 @@ export function AuditorTab({
               setDeliverableText(e.target.value);
               setLoadedFromChain(false);
             }}
-            className="m-input mt-3 font-mono text-[12px] leading-relaxed"
+            className="m-input mt-3 text-[13px] leading-relaxed"
           />
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] text-muted">
+            <span className="text-[12px] text-muted tabular-nums">
               Budget left {remainingBudget.toFixed(2)} tUSD8
             </span>
             <button

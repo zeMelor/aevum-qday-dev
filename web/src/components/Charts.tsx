@@ -310,7 +310,7 @@ export function TreasuryChart({ totalTvl, lockedEscrow, lockedStreams }: Treasur
                   textAnchor="end"
                   fill="#8B90A3"
                   fontSize="10.5"
-                  fontFamily="IBM Plex Mono, monospace"
+                  fontFamily="Instrument Sans, -apple-system, sans-serif"
                 >
                   {tick.toFixed(1)}
                 </text>
@@ -397,7 +397,7 @@ export function TreasuryChart({ totalTvl, lockedEscrow, lockedStreams }: Treasur
               fill={idx === todayIdx ? '#13151C' : '#8B90A3'}
               fontSize="10.5"
               fontWeight={idx === todayIdx ? '500' : '400'}
-              fontFamily="IBM Plex Mono, monospace"
+              fontFamily="Instrument Sans, -apple-system, sans-serif"
             >
               {points[idx].dateLabel}
             </text>
@@ -582,7 +582,7 @@ export function VestingChart({
                   textAnchor="end"
                   fill="#8B90A3"
                   fontSize="10.5"
-                  fontFamily="IBM Plex Mono, monospace"
+                  fontFamily="Instrument Sans, -apple-system, sans-serif"
                 >
                   {tick.toFixed(2)}
                 </text>
@@ -643,7 +643,7 @@ export function VestingChart({
                 textAnchor="middle"
                 fill="#9A5506"
                 fontSize="10"
-                fontFamily="IBM Plex Mono, monospace"
+                fontFamily="Instrument Sans, -apple-system, sans-serif"
               >
                 Cliff {Math.round(cliffFrac * 100)}%
               </text>
@@ -696,7 +696,7 @@ export function VestingChart({
               textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}
               fill="#8B90A3"
               fontSize="10.5"
-              fontFamily="IBM Plex Mono, monospace"
+              fontFamily="Instrument Sans, -apple-system, sans-serif"
             >
               {formatShortDate(Math.round(startTime + f * duration))}
             </text>
