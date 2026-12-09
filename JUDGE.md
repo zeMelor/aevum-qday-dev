@@ -1,7 +1,7 @@
 # PayClear — 60-Second Judge Verification Guide
 
 > **Live App (no wallet required):** https://payclear-qday.vercel.app  
-> **Demo Video (2:58 HD):** [demo-video/payclear-demo.mp4](demo-video/payclear-demo.mp4)  
+> **Demo Video (2:50 HD):** [demo-video/payclear-demo.mp4](demo-video/payclear-demo.mp4)  
 > **Primary Track:** `Payroll and Vesting` · **Secondary:** `Confirmation of Payee` · `Native AI Assistants` · `Invoice Payments`  
 > **Chain:** QDay Aevum Testnet (`Chain ID 44005`) · **Asset:** `tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`)
 
