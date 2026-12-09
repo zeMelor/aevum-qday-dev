@@ -9,5 +9,6 @@ broadcast/
 .env.*
 !.env.example
 .vercel
+*.tsbuildinfo
 .DS_Store
 *.log

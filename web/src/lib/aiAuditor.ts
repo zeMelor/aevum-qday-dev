@@ -232,6 +232,7 @@ export interface AutonomousCycleResult {
 
 export interface RedTeamProbeResult {
   id: string;
+  category: 'Identity & CoP' | 'AI Firewall' | 'EVM Guardrails';
   name: string;
   layer: string;
   vector: string;
@@ -243,11 +244,28 @@ export interface RedTeamProbeResult {
 export interface RedTeamResult {
   mode: 'redteam';
   blockNumber: string;
+  agentAddress: string;
   totalProbes: number;
   blockedCount: number;
   leakedTusd8: string;
   totalLatencyMs: number;
   probes: RedTeamProbeResult[];
+}
+
+export type ExploitScenario = 'drain_over_cap' | 'hijack_cap' | 'redirect_payee' | 'prompt_inject';
+
+export interface InteractiveExploitResult {
+  mode: 'attack';
+  scenario: ExploitScenario;
+  blockNumber: string;
+  agentAddress: string;
+  attackerAddress: string;
+  blocked: boolean;
+  layer: string;
+  target: string;
+  verdict: string;
+  leakedTusd8: string;
+  latencyMs: number;
 }
 
 export async function runAutonomousAgent(input: {
@@ -275,6 +293,28 @@ export async function runRedTeamSuite(): Promise<RedTeamResult> {
   const json = (await res.json()) as RedTeamResult & { error?: string };
   if (!res.ok) {
     throw new Error(json.error || 'Red-team benchmark endpoint failed');
+  }
+  return json;
+}
+
+export async function runInteractiveExploit(input: {
+  scenario: ExploitScenario;
+  attackerAddress?: string;
+  customPayload?: string;
+}): Promise<InteractiveExploitResult> {
+  const res = await fetch('/api/agent/autonomous', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      mode: 'attack',
+      scenario: input.scenario,
+      attackerAddress: input.attackerAddress,
+      customPayload: input.customPayload,
+    }),
+  });
+  const json = (await res.json()) as InteractiveExploitResult & { error?: string };
+  if (!res.ok) {
+    throw new Error(json.error || 'Interactive exploit probe failed');
   }
   return json;
 }

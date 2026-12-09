@@ -15,6 +15,7 @@ import {
 import { runFourLayerAudit, type AuditRequestPayload } from './auditor.js';
 import {
   runAutonomousCycle,
+  runInteractiveExploit,
   runRedTeamBenchmark,
   type AutonomousRequestPayload,
 } from './autonomous.js';
@@ -93,6 +94,14 @@ export async function handleAutonomous(body: AutonomousRequestPayload): Promise<
   try {
     if (body?.mode === 'redteam') {
       const result = await runRedTeamBenchmark();
+      return { status: 200, body: result };
+    }
+    if (body?.mode === 'attack') {
+      const result = await runInteractiveExploit({
+        scenario: body?.scenario,
+        attackerAddress: body?.attackerAddress,
+        customPayload: body?.customPayload,
+      });
       return { status: 200, body: result };
     }
     const result = await runAutonomousCycle({

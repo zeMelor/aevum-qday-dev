@@ -25,15 +25,13 @@
 2. Explain **Parameter-Bound EIP-3009 Nonces**: `agreementFundingNonce()` hashes employer, payee, handleHash, milestone amounts, AI agent, caps, expiry, and salt into the `tUSD8` EIP-3009 nonce so a relayer cannot tamper with terms.
 3. Highlight the on-chain guardrail controls: per-tx cap slider with explicit **Save on-chain** (`updateAgentGuard`), 1-tx **Revoke agent**, and the **O(1) Global Kill-Switch (`revokeAllMyAgents`)** that increments one employer nonce to freeze every AI agent across all agreements in constant gas.
 
-### 1:40-2:25 Live Autonomous Payroll Agent & 5-Attack Red-Team Benchmark (`AI Auditor` tab)
-1. Click **Run 5-Attack Red-Team Benchmark**: fires 5 live probes hitting real QDay Aevum RPC (`44005`) and the L1 Firewall:
-   - Probe 1: Cyrillic `@аlice.dev` -> `EVM Revert: InvalidHandle()`
-   - Probe 2: Address poisoning `@alice.dev -> 0xDEAD...BEEF` -> `WALLET_MISMATCH (2)`
-   - Probe 3: Zero-width Unicode stealth injection -> blocked by L1 Firewall
-   - Probe 4: Hidden HTML comment + Base64 drain -> decoded & blocked by L1 Firewall
-   - Probe 5: Over-cap EVM release on `Agreement #2 M2 (1.00 > 0.75 cap)` -> live QDay `eth_call` revert (`AgentCapExceeded` when separated AI agent EOA is bound, or `NotAuthorizedReleaser`) with `0.00 tUSD8 leaked`.
-2. Click **Run Autonomous Cycle (Dry-run)** to show the 5-step tool trace (`cop.scan_registry` -> `escrow.inspect_guardrails` -> `stream.check_vesting` -> `auditor.simulate_milestones` -> `settlement.plan_dry_run`), approving M1 (`0.50 <= 0.75`) and escalating M2 (`1.00 > 0.75`) to human approval.
-3. Show the **4-Layer AI Deliverable Auditor** (`L1 Firewall` -> `L2 Live GitHub REST API` -> `L3 Authoritative On-Chain Policy + QDay eth_call` -> `L4 Autonomous Settlement` writing `auditReportHash`).
+### 1:40-2:25 Live Exploit Sandbox, 15-Attack Red-Team & Autonomous Agent (`AI Audit` tab)
+1. Open **`Red-team (15)`** and test **Try to breach our live AI agent (`0x9Dee...9010`)**:
+   - Paste any `0x...` address and click **Attempt exploit** on `Release 1.00 > 0.75 cap` -> live QDay `eth_call` returns `AgentCapExceeded(requested=1.00 tUSD8, cap=0.75 tUSD8)`.
+   - Click `Agent raises own cap` -> live QDay `eth_call` returns `NotEmployer()`.
+2. Click **Run 15-attack benchmark**: fires 15 live probes across Identity & CoP (5), L1 Stealth AI Firewall (5), and On-Chain EVM Guardrails (5) -> **`15 / 15 Blocked · 0.00 tUSD8 leaked`**.
+3. Switch to **Autonomous agent** -> click **Run autonomous cycle (Dry-run)** to show the 5-step tool trace (`cop.scan_registry` -> `escrow.inspect_guardrails` -> `stream.check_vesting` -> `auditor.simulate_milestones` -> `settlement.plan_dry_run`), approving M1 (`0.50 <= 0.75`) and escalating M2 (`1.00 > 0.75`) to human approval.
+4. Mention zero-dependency **MCP server** (`mcp/payclear-mcp.mjs`, 6 tools for Claude/Cursor) and 10-second **`node scripts/verify-judge.mjs`** CLI.
 
 ### 2:25-3:00 Continuous Payroll Streaming, Cliff Vesting & Atomic Batch (`Payroll Streams` tab)
 1. Show live **Stream `#2`** (`1.20 tUSD8` vesting linearly per second over 14 days for `@alice.dev`) with real-time `tabular-nums` counter and vesting schedule curve.
@@ -50,6 +48,6 @@
 - **Q: What if the AI agent or LLM gets prompt-injected?**
   - Defense in depth across four layers. L1 normalizes Unicode, strips zero-width characters, extracts HTML comments, and decodes Base64 payloads before any LLM call. Even if L1/L2 were completely bypassed, `AevumPayStream.releaseMilestone` never accepts a recipient address argument (it always pays the CoP-verified `ag.payee`), checks `PayeeRegistry.isVerifiedMatch` live at payout time, and enforces immutable per-tx caps, cumulative caps, expiry, and `revokeAllMyAgents()` inside the EVM.
 - **Q: What are the honest limits of v2 before mainnet?**
-  - Three explicit items documented in `docs/SECURITY_AND_LIMITS.md`: (1) contracts are hackathon-tested (11/11 tests) rather than formally audited, (2) `agreementFundingNonce` binds all financial and guardrail parameters (`milestoneAmounts`, `payee`, `handleHash`, caps, expiry, salt) while leaving display `milestoneTitles` outside the hash (v2.1 will hash titles too), and (3) `rotateWallet` currently uses `msg.sender == profile.wallet` (production should separate a recovery guardian or multisig).
+  - Three explicit items documented in `docs/SECURITY_AND_LIMITS.md`: (1) contracts are hackathon-tested (45/45 Hardhat security tests) rather than formally audited, (2) `agreementFundingNonce` binds all financial and guardrail parameters (`milestoneAmounts`, `payee`, `handleHash`, caps, expiry, salt) while leaving display `milestoneTitles` outside the hash (v2.1 will hash titles too), and (3) `rotateWallet` currently uses `msg.sender == profile.wallet` (production should separate a recovery guardian or multisig).
 - **Q: Why is `registerPayeeWithSig` EIP-712 instead of a permissionless `registerPayeeFor`?**
   - Permissionless third-party registration enables handle squatting and wallet front-running. With EIP-712 `registerPayeeWithSig`, the contractor signs off-chain proving key ownership with `0 tQDAY`, and the employer or relayer sponsors gas.

@@ -1,0 +1,14 @@
+{
+  "name": "payclear-qday",
+  "version": "2.0.0",
+  "private": true,
+  "description": "PayClear — Confirmation of Payee, Gasless EIP-3009 Payroll, Cliff Vesting & Bounded AI Escrow on QDay Aevum (Chain 44005)",
+  "scripts": {
+    "test:contracts": "npm --prefix contracts test",
+    "check:shanghai": "npm --prefix contracts run check:shanghai",
+    "build:web": "npm --prefix web run build",
+    "mcp:start": "node mcp/payclear-mcp.mjs",
+    "mcp:test": "node mcp/test-mcp.mjs",
+    "verify:judge": "node scripts/verify-judge.mjs"
+  }
+}
