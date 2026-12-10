@@ -2,7 +2,7 @@
 
 [![PayClear CI](https://github.com/zeMelor/aevum-qday-dev/actions/workflows/ci.yml/badge.svg)](https://github.com/zeMelor/aevum-qday-dev/actions/workflows/ci.yml)
 [![Live App](https://img.shields.io/badge/Live_App-payclear--qday.vercel.app-111319?style=flat)](https://payclear-qday.vercel.app)
-[![Demo Video](https://img.shields.io/badge/Demo_Video-2%3A50_HD_MP4-364AC8?style=flat)](demo-video/payclear-demo.mp4)
+[![Demo Video](https://img.shields.io/badge/Demo_Video-2%3A50_HD_Walkthrough-364AC8?style=flat)](https://drive.google.com/file/d/11KFOrRblE4mJClF34BVaW9tufA4zbGkf/view?usp=sharing)
 [![QDay Aevum](https://img.shields.io/badge/QDay_Aevum-Chain_44005-364AC8?style=flat)](https://explorer-test.qday.info/address/0x63889104fB3F827deF4350e18C84C37263A35911#code)
 [![Hardhat Tests](https://img.shields.io/badge/Hardhat_Tests-45%2F45_Passing-0D7F53?style=flat)](contracts/test/SecurityAndEdgeCases.test.ts)
 [![Shanghai EVM](https://img.shields.io/badge/Shanghai_EVM-0_Cancun_Opcodes-0D7F53?style=flat)](contracts/scripts/check-shanghai.mjs)
@@ -12,7 +12,7 @@
 > **Built for Aevum Builder Challenge #1 (QDay)** (`https://dorahacks.io/hackathon/qday`)  
 > **Primary Track:** `Payroll and Vesting` · **Secondary Coverage:** `Confirmation of Payee` · `Native AI Assistants` · `Invoice Payments`  
 > **Live Production App (Zero Wallet Required):** **https://payclear-qday.vercel.app**  
-> **Live Demo Video (2:50 HD):** [**demo-video/payclear-demo.mp4**](demo-video/payclear-demo.mp4) · **60-Second Judge Guide:** [**JUDGE.md**](JUDGE.md) · **Security & Honest Limits:** [**docs/SECURITY_AND_LIMITS.md**](docs/SECURITY_AND_LIMITS.md)
+> **Live Demo Video (2:50 HD):** [**Watch on Google Drive**](https://drive.google.com/file/d/11KFOrRblE4mJClF34BVaW9tufA4zbGkf/view?usp=sharing) ([repo MP4](demo-video/payclear-demo.mp4)) · **60-Second Judge Guide:** [**JUDGE.md**](JUDGE.md) · **Security & Honest Limits:** [**docs/SECURITY_AND_LIMITS.md**](docs/SECURITY_AND_LIMITS.md)
 
 **Our AI agent releases contractor milestones on QDay Aevum — try to make it overspend or pay your wallet.**  
 Dedicated on-chain AI agent [`0x9Dee65F2f34d7E6D39cf1beEF218ED90CF4f9010`](https://explorer-test.qday.info/address/0x9Dee65F2f34d7E6D39cf1beEF218ED90CF4f9010) is bound to active **Escrow `#2`** (`1.50 tUSD8`) with a hard **`0.75 tUSD8`** per-tx cap, live payout-time Confirmation of Payee, and a 4-layer stealth prompt-injection firewall. Open **`AI Audit -> Red-team (15)`** on the live app to attack it directly — or verify **10/10 live QDay RPC + Shanghai bytecode + 15/15 Red-Team checks in 5 seconds with zero dependencies and zero private keys**:

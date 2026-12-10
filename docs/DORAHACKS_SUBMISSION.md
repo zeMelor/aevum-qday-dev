@@ -16,8 +16,8 @@
 | **Primary Track** | `Payroll and Vesting` |
 | **Secondary / Supporting Tracks** | `Confirmation of Payee`, `Native AI Assistants`, `Invoice Payments` |
 | **Live App URL (Zero Wallet)** | `https://payclear-qday.vercel.app` |
-| **GitHub Repository URL** | `https://github.com/zeMelor/aevum-qday-dev` *(switch Private -> Public before final submit)* |
-| **Demo Video (2:50 HD MP4)** | Local file ready in repo: `demo-video/payclear-demo.mp4` (`1440x900`, H.264, `2:50`, `9.37 MB`) — upload to YouTube (Public/Unlisted) and paste YouTube URL here |
+| **GitHub Repository URL** | `https://github.com/zeMelor/aevum-qday-dev` *(Public)* |
+| **Demo Video URL (2:50 HD)** | `https://drive.google.com/file/d/11KFOrRblE4mJClF34BVaW9tufA4zbGkf/view?usp=sharing` *(mirror in repo: `demo-video/payclear-demo.mp4`)* |
 | **Cover / Gallery Images** | `docs/images/treasury.png`, `docs/images/redteam.png`, `docs/images/streams.png` |
 | **Network & Asset** | QDay Aevum Testnet (`Chain ID 44005`) · `tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`) |
 | **5-Second Judge CLI** | `node scripts/verify-judge.mjs` *(Node 18+, zero `npm install`, zero private keys -> `10/10 CHECKS PASSED · 0.00 tUSD8 LEAKED`)* |
@@ -32,6 +32,7 @@
 **Our AI agent releases contractor milestones on QDay Aevum — try to make it overspend or pay your wallet.**
 
 - **Live App (Zero Wallet Required):** https://payclear-qday.vercel.app
+- **Demo Video (2:50 HD Walkthrough):** https://drive.google.com/file/d/11KFOrRblE4mJClF34BVaW9tufA4zbGkf/view?usp=sharing
 - **GitHub Repository & Judge Guide:** https://github.com/zeMelor/aevum-qday-dev (see `JUDGE.md`)
 - **5-Second Zero-Install Verification CLI:** `node scripts/verify-judge.mjs` (`10/10 CHECKS PASSED · 0.00 tUSD8 LEAKED`)
 
@@ -92,7 +93,7 @@ PayClear is a full-stack institutional clearinghouse combining **Confirmation of
 - [x] Production app deployed & verified live at `https://payclear-qday.vercel.app` (`15/15` Red-Team, Exploit Sandbox, `0` errors)
 - [x] 6-tool stdio MCP server (`mcp/payclear-mcp.mjs`) & 5-second judge CLI (`node scripts/verify-judge.mjs` -> `10/10 PASS`)
 - [x] Production screenshots (`docs/images/`) & 2:50 HD walkthrough video (`demo-video/payclear-demo.mp4`) committed
-- [ ] Upload `demo-video/payclear-demo.mp4` to YouTube (Public or Unlisted) and add YouTube URL to `README.md`, `JUDGE.md`, and this file
-- [ ] Run final `node scripts/verify-judge.mjs` sanity check
-- [ ] Switch `zeMelor/aevum-qday-dev` visibility from **Private** to **Public**
+- [x] Demo video hosted publicly on Google Drive (`https://drive.google.com/file/d/11KFOrRblE4mJClF34BVaW9tufA4zbGkf/view?usp=sharing`) and linked in `README.md`, `JUDGE.md`, and this file
+- [x] Final `node scripts/verify-judge.mjs` sanity check (`10/10 CHECKS PASSED · 0.00 tUSD8 LEAKED`)
+- [x] `zeMelor/aevum-qday-dev` switched to **Public**
 - [ ] Submit BUIDL on `https://dorahacks.io/hackathon/qday` under `Payroll and Vesting`
