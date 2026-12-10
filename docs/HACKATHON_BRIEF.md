@@ -1,6 +1,7 @@
-# Aevum Builder Challenge #1 (QDay) — Полный бриф и разведка
+# Aevum Builder Challenge #1 (QDay) — PayClear Project Brief & Submission Status
 
-> Снято напрямую со страницы DoraHacks и закрытых веток Discord `QDay Official's Server` (`2026-12-02`).
+> Актуальный статус проекта **PayClear** (обновлено `2026-12-10`, перед сабмитом на DoraHacks).  
+> Готовый текст под форму DoraHacks — в [docs/DORAHACKS_SUBMISSION.md](DORAHACKS_SUBMISSION.md), 60-секундный гайд для жюри — в [JUDGE.md](../JUDGE.md).
 
 ---
 
@@ -45,33 +46,42 @@
 
 ---
 
-## 3. Треки и разведка конкурентов (на 02.12.2026)
+## 3. Позиционирование и треки
 
-* **Всего зарегистрировано на DoraHacks:** 682 хакера, но **реально активных проектов в Discord всего ~15–18 команд**.
 * **Официальные 8 треков:** `Invoice Payments`, `Payroll and Vesting`, `Crowdfunding`, `Confirmation of Payee`, `Decentralized Payments`, `Digital Ownership`, `Native AI Assistants`, `Open Innovation`.
-* **Где перегрето (туда не идём в лоб):** почти половина команд пилит клоны «spend-капов для AI-агента» (*SpendShield*, *SpendGuard*, *GuardRail*, *PayRail*, *AgentEscrow*).
-* **Где свободно (наша ставка):** **`Payroll and Vesting` + `Confirmation of Payee` + `Native AI Assistants`** — наш проект **AevumPay** (ончейн-реестр CoP + поэтапный эскроу + потоковая зарплата в `tUSD8` + газлесс EIP-3009 + AI-аудитор с защитой от Prompt Injection и ончейн Kill-Switch).
+* **Наш основной трек:** **`Payroll and Vesting`**.
+* **Дополнительное покрытие:** **`Confirmation of Payee`**, **`Native AI Assistants`**, **`Invoice Payments`**.
+* **Проект — PayClear:** институциональный B2B-клиринг на QDay Aevum:
+  * **Ончейн CoP v2 (`PayeeRegistry.sol`):** 5-статусная проверка (`checkPayeeFull`), EVM anti-homoglyph нормализация (отклоняет кириллицу/греческий/zero-width/BiDi на уровне EVM `InvalidHandle()`), газлесс EIP-712 онбординг (`registerPayeeWithSig`), аварийное восстановление кошелька (`revokePayee` -> `rotateWallet` -> `sync*PayeeWallet` + `frozenStreamPayouts`).
+  * **Газлесс EIP-3009 Эскроу, Стриминг и Батч (`AevumPayStream.sol`):** детерминированный `nonce`, криптографически привязанный ко всем финансовым полям и лимитам агента, выделенный ончейн AI-агент (`0x9Dee...9010`), per-tx + cumulative лимиты, expiry, 1-tx `revokeAgent` и O(1) глобальный килл-свич `revokeAllMyAgents`, линейные стримы с cliff-вестингом и атомарный батч до 25 получателей (`createBatchStreams`).
+  * **4-уровневый AI-аудитор, Exploit Sandbox, 15-атаковый Red-Team и MCP:** интерактивная песочница `Try to breach our live AI agent`, бенчмарк `15/15 Blocked · 0.00 tUSD8 leaked`, 6-туловый stdio MCP-сервер (`mcp/payclear-mcp.mjs`) и 5-секундный CLI для судей (`node scripts/verify-judge.mjs` -> `10/10 PASS`).
 
 ---
 
-## 4. 7 критериев жюри (под что полировать демо и README)
+## 4. Критерии жюри (100 баллов)
 
-1. **User experience and presentation** — чистый адаптивный интерфейс, понятные статусы и ошибки, сильный сторителлинг.
-2. **Demo clear and well-structured** — надёжный end-to-end прогон на тестнете + **реальные tx-хеши и ссылки на `explorer-test.qday.info`**.
-3. **Comprehensive documentation** — turnkey README со схемой архитектуры, `.env`, адресами контрактов в тестнете и пошаговым запуском.
-4. **Innovation and originality** — не шаблон из Starter Kit, а оригинальные платёжные/агентные примитивы.
-5. **Technical quality and platform integration** — чистый тестированный Solidity-код, spending limits, session expiry, EIP-3009, верификация контрактов.
-6. **Real-world utility and market potential** — реальный сценарий для бизнеса/подрядчиков/DAO.
-7. **Safety, trust and controls** — least-privilege, spend caps, защита от prompt injection, instant revocation (`revokeAgent`), on-chain audit trail.
+1. **Innovation & Originality (20)** — parameter-bound EIP-3009 nonces, EVM anti-homoglyph CoP, frozen payout wallet recovery, 4-layer stealth AI firewall, MCP server.
+2. **User Experience & Presentation (15)** — строгий B2B интерфейс (`Employer | Contractor`), живой вход без кошелька (`QDay testnet session`), интерактивные графики, CoP-инвойсы (`?invoice=1`), чеки и CSV-экспорт.
+3. **Technical Quality & Platform Integration (15)** — строго `shanghai` (0 Cancun opcodes), `45/45` Hardhat security-тестов, верифицированный исходный код на Blockscout, 19 live tx, зелёный GitHub Actions CI.
+4. **Real-World Utility (15)** — полный цикл B2B payroll + вехи подрядчиков + батч-выплаты по CSV + газлесс клеймы.
+5. **Safety, Trust & Controls (15)** — отдельный ключ AI-агента (`0x9Dee...9010`), ончейн-капы, мгновенный отзыв, `15/15` Red-Team, честный threat model в [docs/SECURITY_AND_LIMITS.md](SECURITY_AND_LIMITS.md).
+6. **Clear, Well-Structured Demo (10)** — 2:50 HD-видео ([demo-video/payclear-demo.mp4](../demo-video/payclear-demo.mp4)), интерактивный `Guide 0/5`, `Try to breach our live AI agent` и `node scripts/verify-judge.mjs`.
+7. **Documentation (10)** — [README.md](../README.md), [JUDGE.md](../JUDGE.md), [docs/DORAHACKS_SUBMISSION.md](DORAHACKS_SUBMISSION.md), [docs/SECURITY_AND_LIMITS.md](SECURITY_AND_LIMITS.md), [docs/TESTNET_TX_LOG.md](TESTNET_TX_LOG.md), [docs/DEMO_SCRIPT.md](DEMO_SCRIPT.md).
 
 ---
 
-## 5. Чек-лист до сдачи (11 декабря, 13:00 UTC+5)
+## 5. Чек-лист до сдачи (дедлайн: 11 декабря, 13:00 UTC+5 / 11:00 МСК / 08:00 UTC)
 
-- [x] Забрать тестовые `1 tQDAY + 5 tUSD8` в Discord `#faucet` на свежий тестовый кошелёк
-- [x] Прогнать `npm.cmd run deploy:aevum` и задеплоить `PayeeRegistry` и `AevumPayStream` на Aevum Testnet (`44005`)
-- [x] Верифицировать исходный код обоих контрактов на `https://explorer-test.qday.info`
-- [x] Прогнать живые транзакции на тестнете (`registerPayee`, `createAgreement` / EIP-3009, `releaseMilestone`, `revokeAgent`, `createStream` + `claimStream`) и записать tx-хеши в `README.md`
-- [x] Задеплоить фронтенд + готовые Vercel API-роуты (`web/api/`) на живой URL: https://payclear-qday.vercel.app (проверено вживую: `/api/health`, `Red-team 5/5`, `Autonomous agent`)
-- [ ] Записать чёткое 2–3-минутное видео-демо (показать живые транзакции на эксплорере + блокировку spoofing + prompt-injection защиту)
-- [ ] Переключить репозиторий в **Public** (и пушнуть свежие коммиты) и сдать BUIDL на https://dorahacks.io/hackathon/qday до **11.12.2026 13:00 UTC+5**
+- [x] Контракты `PayeeRegistry` (`0x63B5...C4f0`) и `AevumPayStream` (`0x6388...5911`) задеплоены и верифицированы на `explorer-test.qday.info` (блок `#4678758`, 0 Cancun opcodes)
+- [x] Выделен отдельный AI Agent EOA (`0x9Dee65F2f34d7E6D39cf1beEF218ED90CF4f9010`) и привязан ончейн к активному Escrow `#2` (`updateAgentGuard`, tx `0xc6f98920...`)
+- [x] `45/45` Hardhat security-тестов + Shanghai opcode check + зелёный GitHub Actions CI (`.github/workflows/ci.yml`)
+- [x] Продакшен задеплоен и проверен вживую на https://payclear-qday.vercel.app (`15/15` Red-Team, Exploit Sandbox, `0` ошибок, `PAYCLEAR_DRY_RUN_ONLY=true`)
+- [x] Добавлены zero-dependency MCP-сервер (`mcp/payclear-mcp.mjs`, 6 инструментов) и 5-секундный CLI для судей (`node scripts/verify-judge.mjs` -> `10/10 PASS`)
+- [x] Сняты финальные скриншоты (`docs/images/treasury.png`, `redteam.png`, `streams.png`) и записано HD демо-видео `2:50` ([demo-video/payclear-demo.mp4](../demo-video/payclear-demo.mp4))
+- [x] Подготовлен полный текст и поля формы DoraHacks в [docs/DORAHACKS_SUBMISSION.md](DORAHACKS_SUBMISSION.md)
+- [ ] Залить `demo-video/payclear-demo.mp4` на YouTube (Public или Unlisted) и прописать YouTube-ссылку в `README.md` и `JUDGE.md`
+- [ ] Прогнать финальную проверку `node scripts/verify-judge.mjs` перед публикацией
+- [ ] Переключить репозиторий `zeMelor/aevum-qday-dev` из **Private** в **Public**
+- [ ] Отправить BUIDL на https://dorahacks.io/hackathon/qday до **11.12.2026 13:00 UTC+5 (11:00 МСК / 08:00 UTC)**
+
+> **Важно до конца судейства (12–15 декабря):** не отменять и не списывать активные ончейн **Escrow `#2`** (`1.50 tUSD8`, привязан к `0x9Dee...9010`) и **Stream `#2`** (`1.20 tUSD8`), а также держать `PAYCLEAR_DRY_RUN_ONLY=true` на Vercel Production.
