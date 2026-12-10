@@ -197,8 +197,8 @@ aevum-qday-dev/
 │   ├── server/                        # Shared Relayer + 4-Layer AI Auditor + Autonomous & 15-Attack Red-Team engine
 │   └── src/                           # React + TypeScript + Tailwind institutional UI
 └── docs/
-    ├── images/                        # Live production screenshots (treasury.png, redteam.png)
-    ├── HACKATHON_BRIEF.md             # QDay Aevum technical intel & submission checklist
+    ├── images/                        # Live production screenshots (treasury.png, redteam.png, streams.png)
+    ├── DORAHACKS_SUBMISSION.md        # DoraHacks BUIDL submission details & verification checklist
     ├── SECURITY_AND_LIMITS.md         # Live vs preview scope and explicit threat-model boundaries
     ├── TESTNET_TX_LOG.md              # 19 verified QDay Aevum transactions
     └── DEMO_SCRIPT.md                 # 3-minute live Demo Day walkthrough & Judge Q&A guide
